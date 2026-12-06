@@ -9,7 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23c2410c'/%3E%3Cstop offset='1' stop-color='%23ea580c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <style>
 /* ===== Omni — workbench design system =====
    Idea: the answer is a document (serif prose), the machine's work is an
@@ -270,12 +271,26 @@ div:hover>.copy-code,.copy-code:focus-visible{opacity:1}
 @keyframes typing{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 
 /* ---------- right panel ---------- */
-.tabs{display:flex;border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto;scrollbar-width:none;flex:none}
-.tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:0 0 auto;border:0;border-radius:0;background:none;padding:13px 12px 11px;color:var(--muted);border-bottom:2px solid transparent;font-weight:500}
+.rhead{display:flex;align-items:center;gap:8px;padding:12px 8px 6px 16px;background:var(--panel);flex:none}
+.rhead b{flex:1;font-size:15px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rhead .icon{font-size:15px;padding:5px 9px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:2px 8px 0;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+.tabs button{border:0;border-radius:var(--radius-sm) var(--radius-sm) 0 0;background:none;padding:9px 4px 8px;color:var(--muted);border-bottom:2px solid transparent;font-weight:500;font-size:13px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;justify-content:center}
 .tabs button:hover{color:var(--ink);background:var(--bg)}
-.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
-#closeRight{margin-left:auto;position:sticky;right:0;background:var(--panel)!important}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600;background:var(--accent-soft)}
+.tabs button:focus-visible,.rz:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.rz{position:absolute;top:0;bottom:0;width:9px;cursor:col-resize;z-index:8;touch-action:none;background:transparent;transition:background .15s}
+.rz::after{content:"";position:absolute;top:50%;height:44px;width:3px;margin-top:-22px;border-radius:3px;background:var(--line-2,var(--line));opacity:0;transition:opacity .15s,background .15s}
+.rz:hover,.rz:focus-visible,.rz.drag{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.rz:hover::after,.rz:focus-visible::after,.rz.drag::after{opacity:1;background:var(--accent)}
+#rzLeft{right:-4px}#rzLeft::after{left:3px}
+#rzRight{left:-4px}#rzRight::after{left:3px}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing #app{transition:none!important}
+body.resizing #right,body.resizing #left{transition:none!important}
+@media (max-width:899px){#rzLeft{display:none}}
+@media (hover:none){.rz{width:14px}.rz::after{opacity:.6}}
 .pane{overflow:auto;padding:16px;flex:1;display:none;background:var(--bg)}
 .pane.on{display:block}
 .card{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px;background:var(--panel)}
@@ -384,17 +399,18 @@ textarea.keysbox{width:100%;height:76px;font:12px var(--font-mono);line-height:1
    900-1359 left docked, right panel is a drawer over the chat
    <900    both are drawers (swipe or ☰), toggles move into the left drawer  */
 html,body{overflow-x:hidden}
-#right .tabs #closeRight{position:sticky;right:0;background:var(--panel);box-shadow:-10px 0 8px -6px var(--panel);z-index:2}
 .side-toggles{display:none;padding:8px 12px 4px;border-top:1px solid var(--line);flex:none}
 .side-toggles .side-label{padding:6px 4px}
 .side-toggles label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 6px;font-size:14px;color:var(--ink-2);cursor:pointer;border-radius:8px}
 .side-toggles label:hover{background:var(--bg-2)}
 .side-toggles input{width:18px;height:18px}
+@media (max-width:1700px){#app.rightopen #diagBtn{display:none}}
+#wsChip{min-width:120px;flex-shrink:0}
 @media (max-width:1500px){#app.rightopen #routeChip,#app.rightopen #cmdBtn{display:none}#app.rightopen .chip{max-width:22vw}}
 @media (max-width:1359px){
   #app,#app.rightopen{grid-template-columns:var(--sidebar) minmax(0,1fr) 0}
   #app.leftcollapsed,#app.leftcollapsed.rightopen{grid-template-columns:0 minmax(0,1fr) 0}
-  #right{position:fixed;top:0;right:0;bottom:0;width:min(470px,100vw);transform:translateX(100%);visibility:hidden;
+  #right{position:fixed;top:0;right:0;bottom:0;width:min(var(--rightw),100vw);transform:translateX(100%);visibility:hidden;
     transition:transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s linear .24s;z-index:30;box-shadow:var(--e4)}
   #app.rightopen #right{transform:none;visibility:visible;transition:transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
   #app.rightopen #backdrop{display:block;position:fixed;inset:0;background:rgba(8,14,19,.42);z-index:25;animation:fadein .2s}
@@ -438,7 +454,8 @@ html,body{overflow-x:hidden}
 </head>
 <body>
 <div id="app">
-  <aside id="left">
+  <aside id="left" aria-label="Chats">
+    <div class="rz" id="rzLeft" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize chat list (arrow keys, Home resets)"></div>
     <button id="left-toggle" title="Collapse sidebar" aria-label="Collapse sidebar">◀</button>
     <div class="brand"><i></i> Omni</div>
     <div class="side-section"><button class="primary" id="newChat">New chat</button></div>
@@ -507,26 +524,27 @@ html,body{overflow-x:hidden}
     </div></div>
   </main>
 
-  <aside id="right">
-    <div class="tabs">
-      <button class="on" data-tab="keys">Keys</button>
-      <button data-tab="mcp">MCP</button>
-      <button data-tab="files">Files</button>
-      <button data-tab="memory">Memory</button>
-      <button data-tab="skills">Skills</button>
-      <button data-tab="gateway">Gateway</button>
-      <button data-tab="schedules">Schedules</button>
-      <button data-tab="insights">Insights</button>
-      <button id="closeRight" style="flex:0 0 44px" aria-label="Close panel">✕</button>
+  <aside id="right" aria-label="Settings panel">
+    <div class="rz" id="rzRight" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize settings panel (arrow keys, Home resets)"></div>
+    <div class="rhead"><b id="rtitle">Keys &amp; models</b><button class="ghost icon" id="closeRight" aria-label="Close panel" title="Close (Esc)">✕</button></div>
+    <div class="tabs" role="tablist" aria-label="Settings sections">
+      <button role="tab" class="on" data-tab="keys" id="tab-keys" aria-controls="pane-keys" aria-selected="true">Keys</button>
+      <button role="tab" data-tab="mcp" id="tab-mcp" aria-controls="pane-mcp" aria-selected="false" tabindex="-1">MCP</button>
+      <button role="tab" data-tab="files" id="tab-files" aria-controls="pane-files" aria-selected="false" tabindex="-1">Files</button>
+      <button role="tab" data-tab="memory" id="tab-memory" aria-controls="pane-memory" aria-selected="false" tabindex="-1">Memory</button>
+      <button role="tab" data-tab="skills" id="tab-skills" aria-controls="pane-skills" aria-selected="false" tabindex="-1">Skills</button>
+      <button role="tab" data-tab="gateway" id="tab-gateway" aria-controls="pane-gateway" aria-selected="false" tabindex="-1">Gateway</button>
+      <button role="tab" data-tab="schedules" id="tab-schedules" aria-controls="pane-schedules" aria-selected="false" tabindex="-1">Schedules</button>
+      <button role="tab" data-tab="insights" id="tab-insights" aria-controls="pane-insights" aria-selected="false" tabindex="-1">Insights</button>
     </div>
-    <div class="pane on" id="pane-keys"></div>
-    <div class="pane" id="pane-mcp"></div>
-    <div class="pane" id="pane-files"></div>
-    <div class="pane" id="pane-memory"></div>
-    <div class="pane" id="pane-skills"></div>
-    <div class="pane" id="pane-gateway"></div>
-    <div class="pane" id="pane-schedules"></div>
-    <div class="pane" id="pane-insights"></div>
+    <div class="pane on" id="pane-keys" role="tabpanel" aria-labelledby="tab-keys"></div>
+    <div class="pane" id="pane-mcp" role="tabpanel" aria-labelledby="tab-mcp"></div>
+    <div class="pane" id="pane-files" role="tabpanel" aria-labelledby="tab-files"></div>
+    <div class="pane" id="pane-memory" role="tabpanel" aria-labelledby="tab-memory"></div>
+    <div class="pane" id="pane-skills" role="tabpanel" aria-labelledby="tab-skills"></div>
+    <div class="pane" id="pane-gateway" role="tabpanel" aria-labelledby="tab-gateway"></div>
+    <div class="pane" id="pane-schedules" role="tabpanel" aria-labelledby="tab-schedules"></div>
+    <div class="pane" id="pane-insights" role="tabpanel" aria-labelledby="tab-insights"></div>
   </aside>
 </div>
 
@@ -2102,6 +2120,82 @@ $("#menuBtn").onclick = () => $("#app").classList.toggle("leftopen");
 $("#backdrop").onclick = () => $("#app").classList.remove("leftopen", "rightopen");
 $("#sideInsights").onclick = () => { $("#app").classList.remove("leftopen"); openRight("insights"); };
 
+
+/* ---------- Tabs: keyboard (WAI-ARIA tabs pattern) ---------- */
+$(".tabs").addEventListener("keydown", e => {
+  const tabs = [...document.querySelectorAll(".tabs [data-tab]")];
+  const i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  let j = null;
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") j = (i + 1) % tabs.length;
+  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = (i - 1 + tabs.length) % tabs.length;
+  else if (e.key === "Home") j = 0;
+  else if (e.key === "End") j = tabs.length - 1;
+  if (j === null) return;
+  e.preventDefault();
+  tabs[j].focus();
+  tabs[j].click();
+});
+
+/* ---------- Resizable sidebars ---------- */
+(function resizers() {
+  const root = document.documentElement;
+  const cfg = {
+    left:  { el: () => $("#rzLeft"),  v: "--sidebar", key: "omni_w_left",  def: 272, min: 210, max: () => Math.min(520, innerWidth * 0.4) },
+    right: { el: () => $("#rzRight"), v: "--rightw",  key: "omni_w_right", def: 460, min: 320, max: () => Math.min(920, innerWidth - (innerWidth >= 1360 ? leftW() + 420 : 24)) },
+  };
+  const leftW = () => $("#left").getBoundingClientRect().width || 0;
+  const clamp = (c, w) => Math.round(Math.max(c.min, Math.min(c.max(), w)));
+  function apply(c, w, save) {
+    w = clamp(c, w);
+    root.style.setProperty(c.v, w + "px");
+    c.el().setAttribute("aria-valuenow", String(w));
+    c.el().setAttribute("aria-valuemin", String(c.min));
+    if (save) { try { store.set(c.key, String(w)); } catch (_) {} }
+    return w;
+  }
+  function reset(c) { root.style.removeProperty(c.v); c.el().setAttribute("aria-valuenow", String(c.def)); try { store.set(c.key, ""); } catch (_) {} }
+  for (const side of ["left", "right"]) {
+    const c = cfg[side], el = c.el();
+    let saved = 0; try { saved = parseInt(store.get(c.key) || "0", 10); } catch (_) {}
+    if (saved) apply(c, saved, false); else el.setAttribute("aria-valuenow", String(c.def));
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      el.classList.add("drag"); document.body.classList.add("resizing");
+      const move = ev => {
+        const w = side === "left" ? ev.clientX : innerWidth - ev.clientX;
+        apply(c, w, false);
+      };
+      const up = () => {
+        el.classList.remove("drag"); document.body.classList.remove("resizing");
+        el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
+        apply(c, parseInt(getComputedStyle(root).getPropertyValue(c.v), 10) || c.def, true);
+      };
+      el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    });
+    el.addEventListener("dblclick", () => reset(c));
+    el.addEventListener("keydown", e => {
+      const step = e.shiftKey ? 48 : 16;
+      const cur = parseInt(getComputedStyle(root).getPropertyValue(c.v), 10) || c.def;
+      // left handle: → widens; right handle (panel sits on the right): ← widens
+      const dir = side === "left" ? 1 : -1;
+      if (e.key === "ArrowRight") apply(c, cur + dir * step, true);
+      else if (e.key === "ArrowLeft") apply(c, cur - dir * step, true);
+      else if (e.key === "Home") reset(c);
+      else return;
+      e.preventDefault();
+    });
+  }
+  addEventListener("resize", () => {            // keep saved widths valid after the window shrinks
+    for (const side of ["left", "right"]) {
+      const c = cfg[side];
+      const cur = parseInt(getComputedStyle(root).getPropertyValue(c.v), 10);
+      if (cur && cur !== clamp(c, cur)) apply(c, cur, false);
+    }
+  });
+})();
+
 /* ---------- Drawers: proxies, swipe, focus ---------- */
 function syncProxies() {
   document.querySelectorAll("[data-proxy]").forEach(p => { const o = document.getElementById(p.dataset.proxy); if (o) p.checked = o.checked; });
@@ -2794,8 +2888,13 @@ async function openDiagnostics() {
 function openRight(tab) {
   $("#app").classList.add("rightopen");
   store.set("omni_tab", tab);
+  const TITLES = { keys: "Keys & models", mcp: "MCP servers", files: "Files", memory: "Memory", skills: "Skills",
+                   gateway: "Gateway", schedules: "Schedules", insights: "Insights" };
+  $("#rtitle").textContent = TITLES[tab] || tab;
   document.querySelectorAll(".tabs [data-tab]").forEach(b => {
     b.classList.toggle("on", b.dataset.tab === tab);
+    b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false");
+    b.tabIndex = b.dataset.tab === tab ? 0 : -1;
     if (b.dataset.tab === tab && b.scrollIntoView) b.scrollIntoView({ inline: "nearest", block: "nearest" });
   });
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "pane-" + tab));

@@ -104,6 +104,8 @@ def build(onefile=False, with_browser=False):
         "--include-data-files=agent/web/index.html=agent/web/index.html",
         "--include-data-files=agent/web/icon-192.png=agent/web/icon-192.png",
         "--include-data-files=agent/web/icon-512.png=agent/web/icon-512.png",
+        "--include-data-files=agent/web/favicon.svg=agent/web/favicon.svg",
+        "--include-data-files=agent/web/favicon-32.png=agent/web/favicon-32.png",
         "--include-data-dir=config=config",
         "--include-data-dir=workflows=workflows",
         "--output-filename=omni",

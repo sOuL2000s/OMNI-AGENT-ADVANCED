@@ -8,7 +8,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode (System.getenv('OMNI_VERSION_CODE') ?: '1').toInteger()
-        versionName (System.getenv('OMNI_VERSION_NAME') ?: '3.2.0')
+        versionName (System.getenv('OMNI_VERSION_NAME') ?: '3.2.1')
     }
     buildTypes {
         release {

@@ -64,7 +64,8 @@ def _find_index() -> Path:
 
 INDEX = _find_index()
 _STATIC = {"/manifest.webmanifest": ("manifest", ""), "/icon-192.png": ("img", "icon-192.png"),
-           "/icon-512.png": ("img", "icon-512.png")}
+           "/icon-512.png": ("img", "icon-512.png"),
+           "/favicon.svg": ("svg", "favicon.svg"), "/favicon-32.png": ("img", "favicon-32.png")}
 SID_RE = re.compile(r"^[a-f0-9]{8,32}$")
 MAX_JSON = 5 * 1024 * 1024
 MAX_UPLOAD = 50 * 1024 * 1024
@@ -719,7 +720,8 @@ def make_handler(app):
             f = INDEX.parent / name
             if not f.exists():
                 return self._err(404, "not found")
-            return self._send(200, f.read_bytes(), "image/png", [("Cache-Control", "public, max-age=86400")])
+            ctype = "image/svg+xml" if kind == "svg" else "image/png"
+            return self._send(200, f.read_bytes(), ctype, [("Cache-Control", "public, max-age=86400")])
 
         def do_GET(self):
             self._route("GET")

@@ -352,6 +352,10 @@ class WebTests(unittest.TestCase):
         r = c.getresponse()
         self.assertEqual(r.status, 200)
         self.assertTrue(r.read().startswith(b"\x89PNG"))
+        c.request("GET", "/favicon.svg")
+        r = c.getresponse()
+        self.assertEqual((r.status, r.getheader("Content-Type")), (200, "image/svg+xml"))
+        self.assertIn(b"<svg", r.read())
         # the app itself still needs the cookie
         self.assertEqual(self.req("GET", "/api/insights", cookie=False)[0], 401)
 

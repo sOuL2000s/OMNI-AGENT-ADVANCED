@@ -120,5 +120,6 @@ class ResponsiveUi(unittest.TestCase):
     def test_breakpoints_and_drawers_present(self):
         html = (Path(__file__).resolve().parent.parent / "agent" / "web" / "index.html").read_text(encoding="utf-8")
         for needle in ("@media (max-width:1359px)", "@media (max-width:899px)", "data-proxy=\"strictBox\"",
-                       "visibility:hidden", "function syncProxies", "touchend"):
+                       "visibility:hidden", "function syncProxies", "touchend",
+                       'role="tablist"', 'id="rzLeft"', 'id="rzRight"', 'href="/favicon.svg"', "aria-selected"):
             self.assertIn(needle, html)
