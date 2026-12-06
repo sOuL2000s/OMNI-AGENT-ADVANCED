@@ -154,22 +154,20 @@ class WebTests(unittest.TestCase):
         self.assertIn("credentials", out.lower())
 
     def test_workspace_pick_without_gui_returns_501(self):
-        """The /api/workspace/pick endpoint opens a tkinter dialog on the
-        server. On CI (headless) it must fail cleanly with 501, not crash."""
+        """/api/workspace/pick opens a tkinter dialog on the server. Without a usable GUI it must
+        answer 501 instead of crashing. tkinter is forced to be missing here, so the test never
+        opens a real dialog (that hung Windows runners and aborted the macOS interpreter)."""
+        saved = sys.modules.get("tkinter", "absent")
+        sys.modules["tkinter"] = None                      # makes `import tkinter` raise ImportError
         try:
-            import tkinter  # noqa: F401
-            import os
-            has_display = bool(os.environ.get("DISPLAY")) or sys.platform in ("win32", "darwin")
-        except Exception:
-            has_display = False
-        st, d, _ = self.req("POST", "/api/workspace/pick", {})
-        if has_display:
-            # On a machine with a display the dialog blocks; the test can't
-            # drive it, so we only assert the endpoint exists (not 404).
-            self.assertNotEqual(st, 404, d)
-        else:
-            self.assertEqual(st, 501, d)
-            self.assertIn("no", d["error"].lower())
+            st, d, _ = self.req("POST", "/api/workspace/pick", {})
+        finally:
+            if saved == "absent":
+                sys.modules.pop("tkinter", None)
+            else:
+                sys.modules["tkinter"] = saved
+        self.assertEqual(st, 501, d)
+        self.assertIn("no", d["error"].lower())
 
     def test_chat_with_approval_flow(self):
         st, d, _ = self.req("POST", "/api/chat", {"session": SID, "text": "run echo"})

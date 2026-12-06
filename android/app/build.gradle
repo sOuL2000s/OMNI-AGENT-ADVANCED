@@ -7,8 +7,8 @@ android {
         applicationId 'ai.omni.agent'
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv('OMNI_VERSION_CODE') ?: '1').toInteger()
-        versionName (System.getenv('OMNI_VERSION_NAME') ?: '3.2.1')
+        versionCode = Integer.parseInt(System.getenv('OMNI_VERSION_CODE') ?: '1')
+        versionName = System.getenv('OMNI_VERSION_NAME') ?: '3.2.2'
     }
     buildTypes {
         release {

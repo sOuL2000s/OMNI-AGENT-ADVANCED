@@ -95,11 +95,6 @@ def build(onefile=False, with_browser=False):
         "--standalone",                       # ALWAYS standalone (self-contained)
         "--assume-yes-for-downloads",
         "--include-package=agent",
-        "--include-package=docx",
-        "--include-package=openpyxl",
-        "--include-package=pptx",
-        "--include-package=lxml",
-        "--include-package=tzdata",
         # --- static data
         "--include-data-files=agent/web/index.html=agent/web/index.html",
         "--include-data-files=agent/web/icon-192.png=agent/web/icon-192.png",
@@ -116,6 +111,14 @@ def build(onefile=False, with_browser=False):
         "--company-name=Omni",
         "--product-name=Omni Agent",
     ]
+    # Optional packages: only ask Nuitka for what is actually installed here
+    # (tzdata, for example, is a Windows-only requirement; asking for it elsewhere is a fatal error).
+    import importlib.util
+    for pkg in ("docx", "openpyxl", "pptx", "lxml", "tzdata"):
+        if importlib.util.find_spec(pkg) is not None:
+            cmd.append(f"--include-package={pkg}")
+        else:
+            print(f"note: {pkg} is not installed here - not bundled")
     if os.name == "nt":
         v4 = (VERSION.split(".") + ["0"] * 4)[:4]
         cmd += [f"--file-version={'.'.join(v4)}", f"--product-version={'.'.join(v4)}"]
@@ -127,8 +130,7 @@ def build(onefile=False, with_browser=False):
                 "--include-module=tkinter.filedialog", "--include-module=_tkinter"]
     else:
         print("note: tkinter not available - building without the GUI launcher (CLI and web UI are unaffected)")
-    if sys.platform == "darwin":
-        cmd += ["--macos-create-app-bundle=no"]
+
     # STT is optional. Only include it in the build if the packages are
     # actually installed; otherwise Nuitka errors on the missing package.
     try:
@@ -191,14 +193,17 @@ def build(onefile=False, with_browser=False):
                     print(f"Found alternative dist folder: {p.name}. Renaming to {new_dir.name}")
                     p.rename(new_dir)
                     break
-        for old_exe in ("omni_entry.exe", "omni.exe"):
-            src = new_dir / old_exe
-            dst = new_dir / "omni.exe" if os.name == "nt" else new_dir / "omni"
-            if src.exists() and src != dst:
-                if dst.exists():
-                    dst.unlink()
-                src.rename(dst)
-                break
+        dst = new_dir / ("omni.exe" if os.name == "nt" else "omni")
+        if not dst.exists():
+            for old_exe in ("omni_entry.exe", "omni.exe", "omni.bin", "omni_entry.bin", "omni_entry"):
+                src = new_dir / old_exe
+                if src.exists() and src != dst:
+                    src.rename(dst)
+                    break
+        if not dst.exists():
+            sys.exit(f"build finished but {dst} is missing; files: {[p.name for p in new_dir.iterdir()][:20]}")
+        if os.name != "nt":
+            dst.chmod(0o755)
 
     if onefile:
         exe = ROOT / "dist" / ("omni.exe" if os.name == "nt" else "omni")
