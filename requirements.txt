@@ -1,0 +1,23 @@
+# Runtime dependencies for the core agent.
+# The agent itself uses only Python's standard library.
+# These add document editing + (optional) browser rendering:
+
+python-docx>=1.1.0
+openpyxl>=3.1.2
+python-pptx>=0.6.23
+tzdata; sys_platform == "win32"
+pyreadline3; sys_platform == "win32"
+
+# Optional vector memory (Omni uses SQLite FTS5 search without these)
+# lancedb>=0.17.0
+# openai>=1.0.0
+
+# Optional — only needed for AGENT_BROWSER=selenium.
+selenium
+webdriver-manager
+# Optional: local speech-to-text. Not installed by default — install
+# manually with:  pip install sherpa-onnx sounddevice
+# The app works without these; the mic button stays disabled.
+# sherpa-onnx
+# sounddevice
+# numpy

@@ -1,0 +1,54 @@
+# Core configuration and secrets
+.env
+data/providers.json
+data/mcp_registry.json
+data/settings.json
+mcp.json
+settings.json
+
+# Memory and Vector DB (User-specific data)
+data/memory.jsonl
+data/memory.jsonl.bak
+data/memory.db
+data/lancedb/
+
+# Runtime data and sessions
+data/state.json
+data/sessions/
+data/jobs/
+data/*.corrupt-*
+data/*.tmp
+data/stt-model/
+
+# Workspace
+workspace/*
+!workspace/.gitkeep
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Build artifacts
+dist/
+*.dist/
+*.build/
+*.onefile-build/
+omni.build/
+omni.dist/
+omni.onefile-build/
+*.exe
+*.pyd
+*.dll
+combined_project_files.txt
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.*-mcp/
+omni.log
+learning.json

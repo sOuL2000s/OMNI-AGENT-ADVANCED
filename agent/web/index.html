@@ -1,0 +1,2783 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omni</title>
+<meta name="theme-color" content="#0b7f73">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23c2410c'/%3E%3Cstop offset='1' stop-color='%23ea580c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+/* ===== Omni — workbench design system =====
+   Idea: the answer is a document (serif prose), the machine's work is an
+   instrument trace (sans/mono, on a rail). One accent (lagoon teal). */
+:root{
+  --bg:#f3f5f7; --bg-2:#e9edf1;
+  --panel:#ffffff; --panel-2:#f8fafb;
+  --ink:#17212b; --ink-2:#3a4756;
+  --muted:#6b7886; --muted-2:#9aa6b2;
+  --line:#e1e6eb; --line-2:#cdd5dd;
+  --accent:#0b7f73; --accent-2:#0a6a60;
+  --accent-ink:#ffffff;
+  --accent-soft:#e3f4f1; --accent-soft-2:#c7e9e3;
+  --ok:#0b7f73; --warn:#a96800; --bad:#b83a34;
+  --user:#e8eef7; --user-line:#d3deee;
+  --tool:#f5f7f9; --code:#101820; --code-ink:#dde6ee;
+  --warn-bg:color-mix(in srgb,#c27a00 13%,transparent);
+  --bad-bg:color-mix(in srgb,#c2413a 11%,transparent);
+  --ok-bg:color-mix(in srgb,#0b7f73 11%,transparent);
+  --accent-bg:color-mix(in srgb,var(--accent) 11%,transparent);
+  --e1:0 1px 2px rgba(15,28,40,.05);
+  --e2:0 2px 8px rgba(15,28,40,.07);
+  --e3:0 8px 24px -6px rgba(15,28,40,.14);
+  --e4:0 24px 60px -12px rgba(15,28,40,.30);
+  --radius-sm:6px; --radius:9px; --radius-lg:14px; --radius-xl:20px;
+  --font-sans:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --font-read:"Iowan Old Style","Charter","Palatino Linotype","Book Antiqua",Georgia,serif;
+  --font-mono:"JetBrains Mono","Cascadia Code","SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  --sb-thumb:#c3ccd5; --sb-thumb-hover:#a3afbb; --sb-track:transparent;
+  --sidebar:272px; --rightw:460px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0a1116; --bg-2:#111b22;
+  --panel:#0f171d; --panel-2:#131d25;
+  --line:#1d2a34; --line-2:#2a3a47;
+  --ink:#e8eef3; --ink-2:#c3cfd9;
+  --muted:#8a9aa8; --muted-2:#5d6e7d;
+  --accent:#3cd6bf; --accent-2:#6be3d1;
+  --accent-ink:#04201b;
+  --accent-soft:#0f2a28; --accent-soft-2:#16403b;
+  --ok:#3cd6bf; --warn:#f0b13d; --bad:#f2837c;
+  --user:#15222e; --user-line:#21374a;
+  --tool:#0d151b; --code:#070c10; --code-ink:#d3dee8;
+  --warn-bg:color-mix(in srgb,#f0b13d 14%,transparent);
+  --bad-bg:color-mix(in srgb,#f2837c 14%,transparent);
+  --ok-bg:color-mix(in srgb,#3cd6bf 13%,transparent);
+  --accent-bg:color-mix(in srgb,var(--accent) 15%,transparent);
+  --e1:0 1px 2px rgba(0,0,0,.35);
+  --e2:0 2px 10px rgba(0,0,0,.4);
+  --e3:0 10px 30px -6px rgba(0,0,0,.55);
+  --e4:0 28px 70px -12px rgba(0,0,0,.7);
+  --sb-thumb:#26343f; --sb-thumb-hover:#34495a;
+}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 var(--font-sans);letter-spacing:-.003em;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+*{scrollbar-width:thin;scrollbar-color:var(--sb-thumb) var(--sb-track)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--sb-track)}
+::-webkit-scrollbar-thumb{background:var(--sb-thumb);border-radius:10px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:var(--sb-thumb-hover);background-clip:padding-box}
+::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
+
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:var(--radius-sm);
+  padding:6px 12px;font-weight:500;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  white-space:nowrap;transition:background .14s,border-color .14s,color .14s,box-shadow .14s}
+button:hover:not(:disabled){background:var(--panel-2);border-color:var(--line-2)}
+button:active:not(:disabled){background:var(--bg-2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,summary:focus-visible,.sess:focus-visible,.mcp-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.primary:hover:not(:disabled){background:var(--accent-2);border-color:var(--accent-2)}
+button.danger{color:var(--bad)}
+button.danger:hover:not(:disabled){background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+button.ghost{border-color:transparent;background:transparent}
+button.ghost:hover:not(:disabled){background:var(--bg-2);border-color:transparent}
+button.auto-btn{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:var(--accent-bg);color:var(--accent);font-weight:600}
+button.auto-btn:hover:not(:disabled){border-color:var(--accent)}
+button.auto-btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.icon{padding:6px 8px;line-height:1}
+kbd{font:11px var(--font-mono);padding:1px 6px;border-radius:5px;border:1px solid var(--line-2);border-bottom-width:2px;background:var(--panel);color:var(--muted)}
+
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm);padding:7px 10px;min-width:0;transition:border-color .14s,box-shadow .14s}
+input:hover,select:hover,textarea:hover{border-color:var(--line-2)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+input[type="checkbox"]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+
+/* ---------- shell ---------- */
+#app{display:grid;grid-template-columns:var(--sidebar) minmax(0,1fr) 0;height:100vh;height:100dvh;transition:grid-template-columns .22s ease}
+#app.leftcollapsed{grid-template-columns:0 minmax(0,1fr) 0}
+#app.leftcollapsed.rightopen{grid-template-columns:0 minmax(0,1fr) var(--rightw)}
+#app.rightopen{grid-template-columns:var(--sidebar) minmax(0,1fr) var(--rightw)}
+aside{background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:hidden;position:relative;z-index:6}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line)}
+#left-toggle{position:absolute;top:13px;right:10px;z-index:5;padding:4px 6px;border:0;background:none;color:var(--muted-2);font-size:11px}
+#left-toggle:hover{color:var(--ink);background:var(--bg-2)}
+#expand-left{position:fixed;top:11px;left:10px;z-index:5;display:none}
+#app.leftcollapsed #expand-left{display:inline-flex}
+#app.leftcollapsed header{padding-left:54px}
+#menuBtn{display:none}
+#backdrop{display:none}
+
+.brand{display:flex;align-items:center;gap:10px;padding:16px 36px 12px 16px;font-weight:700;font-size:15px;letter-spacing:-.02em;flex:none}
+.brand i{width:22px;height:22px;border-radius:50%;display:inline-block;position:relative;
+  background:conic-gradient(from 210deg,var(--accent) 0 62%,transparent 62% 70%,var(--accent) 70% 100%);
+  -webkit-mask:radial-gradient(circle,transparent 5.5px,#000 6px);mask:radial-gradient(circle,transparent 5.5px,#000 6px)}
+.brand i:after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--accent)}
+
+.side-section{padding:0 12px 10px;flex:none}
+#newChat{width:100%;justify-content:flex-start;padding:8px 12px;font-weight:600;gap:8px}
+#newChat::before{content:"+";font-size:17px;line-height:1;font-weight:500}
+#sessSearch{width:100%;font-size:13px;padding:6px 10px;background:var(--bg);border-color:transparent}
+#sessSearch:focus{background:var(--panel)}
+.side-label{font-size:12px;color:var(--muted);font-weight:600;padding:12px 14px 4px;flex:none}
+.scroll-sec{min-height:40px;overflow-y:auto;overflow-x:hidden;padding:0 8px 8px;scrollbar-gutter:stable}
+.scroll-sec.shells{flex:0 1 auto;max-height:28%}
+.scroll-sec.sessions{flex:1 1 auto;min-height:0}
+.sess{display:flex;align-items:center;gap:6px;border-radius:var(--radius-sm);padding:7px 10px;cursor:pointer;color:var(--ink-2);position:relative;transition:background .12s}
+.sess:hover{background:var(--bg)}
+.sess.on{background:var(--accent-soft);color:var(--ink);font-weight:500}
+.sess.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.sess .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sess .t{font-size:11px;color:var(--muted-2);margin-left:auto;font-variant-numeric:tabular-nums}
+.sess button{opacity:0;padding:2px 5px;border:0;background:none;color:var(--muted);border-radius:4px}
+.sess:hover button,.sess:focus-within button{opacity:1}
+.sess button:hover{background:var(--bad-bg);color:var(--bad)}
+.sess button[aria-label="Rename chat"]:hover{background:var(--accent-soft);color:var(--accent)}
+.side-foot{flex:none;padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}
+.side-foot .grow{flex:1}
+
+main{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;position:relative}
+header{display:flex;align-items:center;gap:8px;padding:9px 18px;border-bottom:1px solid var(--line);
+  background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px) saturate(140%);flex-wrap:nowrap;position:relative;z-index:4;min-height:52px}
+header .sp{flex:1}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12px;color:var(--muted);background:var(--panel);
+  white-space:nowrap;max-width:34vw;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:7px;flex:0 1 auto;min-width:0}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted-2);flex:none}
+#routeChip::before{background:var(--ok)}
+.chip:hover{border-color:var(--accent);color:var(--ink);background:var(--panel)}
+.chip b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.toggle-group{display:inline-flex;align-items:center;gap:2px;flex:none}
+label.tog{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;padding:4px 10px;border-radius:999px;border:1px solid transparent;user-select:none;transition:all .14s}
+label.tog::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid var(--muted-2);flex:none;transition:all .14s}
+label.tog:hover{background:var(--bg-2);color:var(--ink-2)}
+label.tog.on.strict{background:var(--warn-bg);color:var(--warn);font-weight:600}
+label.tog.on.auto{background:var(--bad-bg);color:var(--bad);font-weight:600}
+label.tog.on.bg{background:var(--ok-bg);color:var(--ok);font-weight:600}
+label.tog.on::before{background:currentColor;border-color:currentColor}
+label.tog input{display:none}
+#autoBanner{display:none;padding:7px 16px;background:var(--bad-bg);color:var(--bad);border-bottom:1px solid color-mix(in srgb,var(--bad) 28%,transparent);font-size:12.5px;font-weight:600;text-align:center}
+#autoBanner.on{display:block}
+
+/* ---------- conversation ---------- */
+#log{flex:1;overflow:auto;padding:26px 0 18px}
+.col{max-width:820px;margin:0 auto;padding:0 28px}
+.msg{margin:14px 0;display:flex;animation:fadeIn .16s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.msg.user{justify-content:flex-end;flex-direction:column;align-items:flex-end;margin-top:26px}
+.msg.asst{flex-direction:column;align-items:flex-start}
+.bubble{white-space:pre-wrap;word-wrap:break-word;line-height:1.6}
+.user .bubble{background:var(--user);border:1px solid var(--user-line);padding:9px 14px;border-radius:16px 16px 4px 16px;max-width:80%;font-size:14.5px}
+.asst .bubble{white-space:normal;max-width:100%;width:100%;padding:0 0 0 0;font-family:var(--font-read);font-size:16px;line-height:1.72;color:var(--ink);max-width:68ch}
+.asst.mid .bubble{color:var(--muted);font-size:15px;font-style:italic}
+.asst.live .bubble::after{content:"";display:inline-block;width:7px;height:1.05em;margin-left:3px;vertical-align:-.15em;background:var(--accent);border-radius:2px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.bubble p{margin:.7em 0} .bubble p:first-child{margin-top:0} .bubble p:last-child{margin-bottom:0}
+.bubble ul,.bubble ol{margin:.6em 0;padding-left:1.45em}
+.bubble li{margin:.28em 0} .bubble li::marker{color:var(--muted-2)}
+.bubble h1,.bubble h2,.bubble h3,.bubble h4{font-family:var(--font-sans);margin:1.3em 0 .45em;letter-spacing:-.015em;line-height:1.3;font-weight:650}
+.bubble h1{font-size:1.35em}.bubble h2{font-size:1.18em}.bubble h3{font-size:1.05em}.bubble h4{font-size:.95em;color:var(--ink-2)}
+.bubble a{color:var(--accent);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 40%,transparent);text-underline-offset:3px}
+.bubble a:hover{text-decoration-color:var(--accent)}
+.bubble code{background:var(--bg-2);padding:1px 6px;border-radius:5px;font:.84em var(--font-mono);color:var(--ink)}
+.bubble pre{background:var(--code);color:var(--code-ink);padding:13px 15px;border-radius:var(--radius);overflow:auto;margin:.8em 0;font-size:12.8px;line-height:1.58;max-width:100%;min-width:0;border:1px solid color-mix(in srgb,#fff 6%,transparent)}
+.bubble pre code{background:none;padding:0;color:inherit;font:inherit}
+.bubble blockquote{margin:.8em 0;padding:.1em 0 .1em 14px;border-left:3px solid var(--accent-soft-2);color:var(--ink-2)}
+.bubble hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
+.bubble .tblwrap{overflow:auto;margin:.9em 0;border:1px solid var(--line);border-radius:var(--radius)}
+.bubble table{border-collapse:collapse;width:100%;font:13.5px/1.45 var(--font-sans)}
+.bubble th{text-align:left;font-weight:600;background:var(--panel-2);color:var(--ink-2)}
+.bubble th,.bubble td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.bubble tr:last-child td{border-bottom:0}
+.bubble input[type=checkbox]{margin-right:6px;vertical-align:-1px;pointer-events:none}
+.codelang{position:absolute;top:8px;left:15px;font:11px var(--font-mono);color:var(--muted-2);z-index:1;pointer-events:none}
+.hasLang pre{padding-top:30px}
+
+/* tool calls: the activity trace — a rail with one node per step */
+.tool{margin:3px 0 3px 12px;position:relative;background:transparent;border:0;border-radius:var(--radius);font-size:12.5px;font-family:var(--font-sans)}
+.tool::before{content:"";position:absolute;left:-12px;top:0;bottom:-3px;width:1.5px;background:var(--line-2)}
+.tool::after{content:"";position:absolute;left:-15.5px;top:14px;width:8px;height:8px;border-radius:50%;background:var(--panel);border:1.5px solid var(--muted-2);transition:all .15s}
+.tool[data-status="ok"]::after{background:var(--ok);border-color:var(--ok)}
+.tool[data-status="bad"]::after{background:var(--bad);border-color:var(--bad)}
+.tool[data-status="run"]::after{border-color:var(--warn);background:var(--warn);animation:pulse 1.1s infinite}
+.tool summary{padding:8px 12px;cursor:pointer;display:flex;gap:8px;align-items:center;list-style:none;border-radius:var(--radius);border:1px solid var(--line);background:var(--tool);flex-wrap:nowrap;min-width:0}
+.tool summary:hover{border-color:var(--line-2);background:var(--panel)}
+.tool[open] summary{border-radius:var(--radius) var(--radius) 0 0}
+.tool summary::-webkit-details-marker{display:none}
+.tool summary .n{font-weight:600;color:var(--ink);flex:none}
+.tool summary .a{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-family:var(--font-mono);font-size:12px;min-width:0}
+.tool summary .d{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none;font-family:var(--font-mono)}
+.tool .st{display:none}
+.tool pre{margin:0;padding:12px 14px;border:1px solid var(--line);border-top:0;overflow:auto;max-height:300px;white-space:pre-wrap;word-break:break-word;font:12.3px/1.55 var(--font-mono);background:var(--code);color:var(--code-ink);border-radius:0 0 var(--radius) var(--radius)}
+.msg + .tool{margin-top:8px}
+.note{margin:8px 0 8px 12px;font-size:12.5px;color:var(--warn)}
+.note.err{color:var(--bad);background:var(--bad-bg);border:1px solid color-mix(in srgb,var(--bad) 28%,transparent);padding:10px 14px;border-radius:var(--radius);white-space:pre-wrap;margin-left:0}
+.note.verify{color:var(--warn);background:var(--warn-bg);border:1px solid color-mix(in srgb,var(--warn) 28%,transparent);padding:10px 14px;border-radius:var(--radius);white-space:pre-wrap;margin-left:0}
+
+.msg-actions{display:flex;gap:4px;margin-top:6px;opacity:0;pointer-events:none;transition:opacity .15s}
+.msg:hover .msg-actions,.msg:focus-within .msg-actions{opacity:1;pointer-events:auto}
+@media (hover:none){.msg-actions{opacity:1;pointer-events:auto}}
+.msg-actions button{padding:2px 8px;font-size:11.5px;border:1px solid transparent;background:none;color:var(--muted);box-shadow:none}
+.msg-actions button:hover{background:var(--bg-2);color:var(--ink);border-color:transparent}
+.copy-code{position:absolute;top:8px;right:8px;padding:2px 8px;font-size:11px;opacity:0;transition:opacity .15s;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:var(--code-ink)}
+div:hover>.copy-code,.copy-code:focus-visible{opacity:1}
+.copy-code:hover{background:var(--accent)!important;color:var(--accent-ink);border-color:var(--accent)}
+
+/* welcome */
+.empty{max-width:700px;margin:9vh auto 0;color:var(--muted);padding:0 4px}
+.empty h2{color:var(--ink);margin:0 0 8px;font:600 clamp(26px,4.2vw,38px)/1.12 var(--font-read);letter-spacing:-.02em}
+.empty h2::before{content:none}
+.empty>div:not(.ex):not(.setup){font-size:15px;max-width:56ch;line-height:1.6}
+.empty .setup{margin-top:18px;padding:12px 14px;border:1px dashed var(--line-2);border-radius:var(--radius);color:var(--ink-2);background:var(--panel)}
+.empty .ex{display:grid;grid-template-columns:1fr;gap:8px;margin-top:26px;text-align:left}
+@media (min-width:640px){.empty .ex{grid-template-columns:1fr 1fr}}
+.empty .ex button{padding:13px 15px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;gap:3px;white-space:normal;word-break:break-word;font-weight:400}
+.empty .ex button:hover{border-color:var(--accent);background:var(--panel)}
+.empty .ex .t{font-weight:600;font-size:13.5px}
+.empty .ex .s{font-size:12.5px;color:var(--muted);line-height:1.45}
+.empty .hints{margin-top:22px;font-size:12.5px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+
+/* composer */
+#composer{padding:6px 0 18px;position:relative;background:linear-gradient(to top,var(--bg) 70%,transparent)}
+.box{display:flex;gap:6px;align-items:flex-end;background:var(--panel);border:1px solid var(--line-2);border-radius:var(--radius-xl);padding:8px 8px 8px 10px;box-shadow:var(--e2);transition:border-color .14s,box-shadow .14s}
+.box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent),var(--e2)}
+.box textarea{flex:1;min-width:0;border:0;resize:none;max-height:240px;padding:8px 4px;background:transparent;line-height:1.5;font-size:15px}
+.box textarea:focus{outline:none;box-shadow:none}
+#attach,#micBtn{padding:8px;border-radius:50%;font-size:15px;background:transparent;border:0;color:var(--muted)}
+#attach:hover,#micBtn:hover{background:var(--bg-2);color:var(--ink)}
+#micBtn.rec{background:var(--bad-bg);color:var(--bad);animation:pulse 1.2s infinite}
+#send,#stop{padding:8px 16px;border-radius:999px;font-weight:600}
+.composer-hint{font-size:11.5px;color:var(--muted-2);text-align:center;margin-top:7px}
+#liveTimer{border-color:var(--line)!important;background:var(--panel)!important}
+
+.status{margin:0 0 8px}
+.status-card{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);padding:11px 14px}
+.status-card .title{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:3px}
+.status-card .title .spin{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:pulse 1.2s infinite;flex:none}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.status-card .detail{color:var(--muted);font-size:12.5px}
+.status-card ul{margin:8px 0 0;padding-left:1.2em;color:var(--muted);font-size:12px;max-height:120px;overflow:auto}
+.status-card .foot{display:flex;justify-content:flex-end;margin-top:8px}
+.typing .bubble{display:flex;gap:4px;padding:10px 0;width:auto}
+.typing .dot{width:6px;height:6px;border-radius:50%;background:var(--muted-2);animation:typing 1.3s infinite ease-in-out}
+.typing .dot:nth-child(2){animation-delay:.15s}.typing .dot:nth-child(3){animation-delay:.3s}
+@keyframes typing{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+
+/* ---------- right panel ---------- */
+.tabs{display:flex;border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto;scrollbar-width:none;flex:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;border:0;border-radius:0;background:none;padding:13px 12px 11px;color:var(--muted);border-bottom:2px solid transparent;font-weight:500}
+.tabs button:hover{color:var(--ink);background:var(--bg)}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+#closeRight{margin-left:auto;position:sticky;right:0;background:var(--panel)!important}
+.pane{overflow:auto;padding:16px;flex:1;display:none;background:var(--bg)}
+.pane.on{display:block}
+.card{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px;background:var(--panel)}
+.card h3,.card h4{margin:0 0 8px;font-size:14.5px;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--ink)}
+.card-hero{border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:var(--radius-lg);padding:18px;background:var(--panel)}
+.row{display:flex;gap:8px;margin:8px 0;align-items:center;flex-wrap:wrap}
+.row>input{flex:1;min-width:0}
+.small{font-size:12.5px;color:var(--muted);line-height:1.5}
+.badge{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--muted);font-weight:500;background:var(--bg);line-height:1.5}
+.badge.g{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:var(--ok-bg)}
+.badge.w{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,transparent);background:var(--warn-bg)}
+.badge.r{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent);background:var(--bad-bg)}
+.badge.i{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,transparent);background:var(--accent-bg)}
+.keys{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;max-height:340px;overflow:auto}
+.k{display:flex;gap:8px;align-items:center;padding:6px 4px;font-size:12.5px;border-radius:var(--radius-sm)}
+.k:hover{background:var(--bg)}
+.k .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ok)}
+.k .dot.rate,.k .dot.server,.k .dot.network{background:var(--warn)}
+.k .dot.quota{background:#d9822b}
+.k .dot.auth,.k .dot.billing{background:var(--bad)}
+.k .nm{width:100px;font-weight:600;font-family:var(--font-mono);font-size:12px}
+.k .mk{width:100px;color:var(--muted);font-family:var(--font-mono);font-size:11.5px;padding:1px 6px;border-radius:4px;background:var(--bg);border:1px solid var(--line)}
+.k .info{flex:1;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.k button{padding:2px 8px;font-size:11.5px;min-height:24px}
+.k input{padding:3px 8px;font-size:12px;max-width:200px;font-family:var(--font-mono)}
+textarea.keysbox{width:100%;height:76px;font:12px var(--font-mono);line-height:1.5;resize:vertical}
+.files .f{display:flex;gap:10px;padding:8px 6px;border-bottom:1px solid var(--line);font-size:13px;align-items:center}
+.files .f:hover{background:var(--bg)}
+.files .f span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files a{color:var(--accent);text-decoration:none;font-weight:500}
+.files a:hover{text-decoration:underline}
+.mcp-card{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px;background:var(--panel)}
+.mcp-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mcp-hd .nm{font-weight:600;font-size:13.5px}
+.mcp-hd .tools{color:var(--muted);font-size:12px}
+.mcp-meta{font-size:12px;color:var(--muted);margin-top:4px;word-break:break-all}
+.mcp-form{display:grid;grid-template-columns:1fr;gap:6px;margin-top:10px}
+.mcp-form label{font-size:12px;color:var(--muted);font-weight:500}
+.mcp-form input,.mcp-form textarea{width:100%}
+.mcp-form textarea{font:12px var(--font-mono);min-height:64px;resize:vertical}
+.mcp-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.mcp-reg{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);margin-top:8px}
+.mcp-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.mcp-row:last-child{border-bottom:0}
+.mcp-row:hover{background:var(--bg)}
+.mcp-row.sel{background:var(--accent-soft)}
+.mcp-row .body{flex:1;min-width:0}
+.mcp-row .t{font-weight:600;font-size:13px}
+.mcp-row .d{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-word}
+.mcp-row .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;background:var(--panel)}
+.stat b{display:block;font-size:21px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:46px;margin-top:6px}
+.bars i{flex:1;max-width:22px;background:var(--accent-soft-2);border-radius:3px 3px 0 0;min-height:2px}
+.bars i:last-child{background:var(--accent)}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.feed li:last-child{border-bottom:0}
+.feed .when{color:var(--muted-2);font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:52px}
+.skel{height:14px;border-radius:6px;background:linear-gradient(90deg,var(--bg-2),var(--line),var(--bg-2));background-size:200% 100%;animation:sk 1.2s infinite;margin:8px 0}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* ---------- overlays ---------- */
+#modal,#confirm,#palette{position:fixed;inset:0;background:rgba(8,14,19,.5);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;animation:fadeIn .12s ease}
+#modal.on,#confirm.on,#palette.on{display:flex}
+#modal .dlg,#confirm .dlg{background:var(--panel);border-radius:var(--radius-lg);width:100%;padding:20px;box-shadow:var(--e4);border:1px solid var(--line);animation:pop .16s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column}
+#modal .dlg{max-width:640px}#confirm .dlg{max-width:460px}
+@keyframes pop{from{opacity:0;transform:scale(.98) translateY(4px)}to{opacity:1;transform:none}}
+#modal h3,#confirm h3{margin:0 0 12px!important;font-size:16px;letter-spacing:-.01em}
+#modal pre{background:var(--code);color:var(--code-ink);padding:14px;border-radius:var(--radius);overflow:auto;max-height:44vh;white-space:pre-wrap;word-break:break-word;font:12.5px var(--font-mono);line-height:1.55}
+#confirm .msg{color:var(--ink-2);margin:0 0 18px;white-space:pre-wrap;line-height:1.6;font-size:13.5px;display:block;animation:none}
+#confirm .actions{display:flex;justify-content:flex-end;gap:8px}
+#palette{align-items:flex-start;padding-top:14vh}
+#palette .dlg{width:100%;max-width:560px;background:var(--panel);border:1px solid var(--line-2);border-radius:var(--radius-lg);box-shadow:var(--e4);overflow:hidden;animation:pop .14s ease}
+#palette input{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:15px 18px;font-size:15px;background:transparent}
+#palette input:focus{box-shadow:none}
+#palette ul{list-style:none;margin:0;padding:6px;max-height:50vh;overflow:auto}
+#palette li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--radius-sm);cursor:pointer;font-size:13.5px}
+#palette li .grow{flex:1}
+#palette li small{color:var(--muted)}
+#palette li.on{background:var(--accent-soft)}
+#palette .none{padding:18px;color:var(--muted);text-align:center;font-size:13px}
+#toasts{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;max-width:90vw;align-items:center;pointer-events:none}
+.toast{background:var(--ink);color:var(--bg);padding:9px 15px;border-radius:var(--radius);opacity:0;transition:opacity .18s,transform .18s;max-width:90vw;font-size:13px;font-weight:500;box-shadow:var(--e3);transform:translateY(4px)}
+.toast.on{opacity:1;transform:none}
+#scrollDown{position:fixed;right:24px;bottom:140px;z-index:15;border-radius:999px;padding:7px 14px;background:var(--panel);border:1px solid var(--line-2);box-shadow:var(--e3);display:none;font-size:12px;font-weight:500}
+#scrollDown.on{display:inline-flex}
+#browse .dlg{background:var(--panel);border-radius:var(--radius-lg);border:1px solid var(--line);padding:20px;width:100%;max-width:840px;box-shadow:var(--e4);display:flex;flex-direction:column;animation:pop .16s ease}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 0;font-size:12.5px;min-width:0}
+.crumbs .crumb{padding:2px 8px;border-radius:var(--radius-sm);font-size:12.5px}
+.crumbs .crumb.cur{color:var(--ink);font-weight:600;background:var(--accent-soft)}
+.recent{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0;align-items:center}
+.recent button{padding:3px 10px;font-size:12px}
+#browse .listing{max-height:48vh;overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel-2)}
+#browse .listing .f{display:flex;gap:10px;padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line);font-size:13px;align-items:center}
+#browse .listing .f:last-child{border-bottom:0}
+#browse .listing .f:hover{background:var(--bg)}
+#browse .listing .f.sel{background:var(--accent-soft)}
+#browse .listing .f:focus{outline:2px solid var(--accent);outline-offset:-2px}
+#browse .listing .f .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- responsive ---------- */
+@media (max-width:1100px){:root{--rightw:420px}}
+@media (max-width:1500px){#app.rightopen #routeChip,#app.rightopen #cmdBtn{display:none}#app.rightopen .chip{max-width:22vw}}
+@media (max-width:1023px){
+  #app,#app.rightopen{grid-template-columns:var(--sidebar) minmax(0,1fr) 0}
+  #right{position:fixed;top:0;right:0;bottom:0;width:min(440px,94vw);transform:translateX(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:30;box-shadow:var(--e4)}
+  #app.rightopen #right{transform:none}
+  .chip{max-width:26vw}
+}
+@media (max-width:767px){
+  #app,#app.rightopen,#app.leftcollapsed{grid-template-columns:minmax(0,1fr) 0}
+  #left{position:fixed;top:0;left:0;bottom:0;width:min(300px,86vw);transform:translateX(-100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:30;box-shadow:var(--e4)}
+  #app.leftopen #left{transform:none}
+  #app.leftopen #backdrop,#app.rightopen #backdrop{display:block;position:fixed;inset:0;background:rgba(8,14,19,.45);z-index:25}
+  #menuBtn{display:inline-flex}
+  #left-toggle,#expand-left,#app.leftcollapsed #expand-left{display:none!important}
+  #right{width:100%}
+  header{padding:8px 10px;gap:6px}
+  .toggle-group,#cmdBtn,#diagBtn{display:none}
+  #wsChip{flex:1 1 0;max-width:none}
+  #routeChip{display:none}
+  #autoBanner{font-size:11.5px;padding:6px 10px}
+  .col{padding:0 14px}
+  .asst .bubble{font-size:16px}
+  .user .bubble{max-width:90%}
+  #scrollDown{bottom:112px;right:12px}
+  .empty{margin-top:4vh}
+  #composer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .composer-hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="left">
+    <button id="left-toggle" title="Collapse sidebar" aria-label="Collapse sidebar">◀</button>
+    <div class="brand"><i></i> Omni</div>
+    <div class="side-section"><button class="primary" id="newChat">New chat</button></div>
+    <div class="side-section"><input id="sessSearch" placeholder="Search chats…" aria-label="Search chats"></div>
+    <div class="side-label" style="display:flex;align-items:center;gap:6px">
+      <span>Shell jobs</span>
+      <span style="flex:1"></span>
+      <button id="killAllShells" class="ghost" title="Stop every running background shell"
+              aria-label="Stop all background shells" style="font-size:11px;padding:1px 6px">stop all</button>
+    </div>
+    <div id="shelljobs" class="scroll-sec shells"></div>
+    <div class="side-label">Recent</div>
+    <div id="sessions" class="scroll-sec sessions"></div>
+    <div class="side-foot"><span id="sideStatus" class="grow">connecting…</span>
+      <button class="ghost icon" id="sideInsights" title="What Omni has learned" aria-label="Insights">Insights</button></div>
+  </aside>
+  <div id="backdrop"></div>
+
+  <main>
+    <button id="expand-left" class="ghost" title="Expand sidebar" aria-label="Expand sidebar">☰</button>
+    <header>
+      <button id="menuBtn" class="ghost icon" aria-label="Open chats" title="Chats">☰</button>
+        <button class="chip" id="wsChip" title="Click to change the agent's workspace (browse your entire PC)"></button>
+      <button class="chip" id="routeChip" title="Click for the full route (pool, model, key)">no request yet</button>
+      <span class="sp"></span>
+      <div class="toggle-group">
+        <label class="tog strict" id="strictTog" title="Verify factual claims in answers"><input type="checkbox" id="strictBox"> strict</label>
+        <label class="tog auto" id="autoTog" title="When on, the agent runs shell commands and writes outside the workspace without asking"><input type="checkbox" id="autoBox"> auto-approve</label>
+        <label class="tog bg" id="bgTog" title="When on, every run_shell call executes in the background (survives Stop)"><input type="checkbox" id="bgBox"> bg-shell</label>
+      </div>
+      <button id="cmdBtn" class="ghost" title="Command palette (Ctrl/⌘ K)" aria-label="Command palette"><kbd>Ctrl K</kbd></button>
+      <button id="diagBtn" class="ghost" title="Show backend diagnostics (logs)" aria-label="Diagnostics">Logs</button>
+      <button id="keysBtn" class="primary">Keys &amp; models</button>
+    </header>
+    <div id="autoBanner">⚠ auto-approve is ON — the agent runs shell commands and writes files without asking. Turn it off in the header.</div>
+    <div id="log"><div class="col" id="msgs"></div></div>
+    <button id="scrollDown" title="Jump to latest message">↓ new messages</button>
+    <div id="composer"><div class="col">
+        <div id="working"></div>
+        <div id="liveTimer" style="display:none;align-items:center;gap:10px;margin:0 0 8px;
+             padding:6px 12px;border:1px solid var(--line);border-radius:999px;
+             background:var(--panel);font-size:12.5px;color:var(--muted);
+             font-variant-numeric:tabular-nums">
+          <span class="spin" style="width:8px;height:8px;border-radius:50%;
+                background:var(--accent);animation:pulse 1.2s infinite;display:inline-block"></span>
+          <span id="liveStage" style="color:var(--ink);font-weight:600">Working…</span>
+          <span style="flex:1"></span>
+          <span id="liveElapsed" style="color:var(--accent);font-weight:600">0s</span>
+        </div>
+      <div class="box">
+        <button class="ghost" id="micBtn" title="Dictate (local STT — requires sherpa-onnx + a microphone)" aria-label="Dictate">🎤</button>
+        <button class="ghost" id="attach" title="Upload a file into the workspace (paste a file path to reference it without uploading)" aria-label="Upload a file">📎</button>
+        <input type="file" id="fileIn" hidden multiple>
+        <textarea id="inp" rows="1" placeholder="Message Omni…"></textarea>
+        <button class="primary" id="send">Send</button>
+        <button class="danger" id="stop" style="display:none">Stop</button>
+      </div>
+      <div class="composer-hint">Enter to send · Shift+Enter for a new line · Ctrl K for commands</div>
+    </div></div>
+  </main>
+
+  <aside id="right">
+    <div class="tabs">
+      <button class="on" data-tab="keys">Keys</button>
+      <button data-tab="mcp">MCP</button>
+      <button data-tab="files">Files</button>
+      <button data-tab="memory">Memory</button>
+      <button data-tab="skills">Skills</button>
+      <button data-tab="gateway">Gateway</button>
+      <button data-tab="schedules">Schedules</button>
+      <button data-tab="insights">Insights</button>
+      <button id="closeRight" style="flex:0 0 44px" aria-label="Close panel">✕</button>
+    </div>
+    <div class="pane on" id="pane-keys"></div>
+    <div class="pane" id="pane-mcp"></div>
+    <div class="pane" id="pane-files"></div>
+    <div class="pane" id="pane-memory"></div>
+    <div class="pane" id="pane-skills"></div>
+    <div class="pane" id="pane-gateway"></div>
+    <div class="pane" id="pane-schedules"></div>
+    <div class="pane" id="pane-insights"></div>
+  </aside>
+</div>
+
+<div id="palette"><div class="dlg" role="dialog" aria-modal="true" aria-label="Command palette"><input id="palIn" placeholder="Type a command…" autocomplete="off" spellcheck="false"><ul id="palList" role="listbox"></ul></div></div>
+
+<div id="modal"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <h3 id="modalTitle">Omni wants to do this</h3>
+  <pre id="modalAction"></pre>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:12.5px;color:var(--muted)">
+    <input type="checkbox" id="modalRemember"> Don't ask again for this tool this session
+  </label>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button id="deny" class="danger">Deny</button>
+    <button id="allow" class="primary">Allow</button>
+  </div>
+</div></div>
+
+<div id="confirm"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <h3 id="confirmTitle">Confirm</h3>
+  <div class="msg" id="confirmMsg"></div>
+  <div class="actions">
+    <button id="confirmNo">Cancel</button>
+    <button id="confirmYes" class="primary">OK</button>
+  </div>
+</div></div>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k in el && k !== "list" && k !== "form") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false)
+    el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+}
+function toast(t, ms = 2800) {
+  const e = h("div", { class: "toast", text: t });
+  $("#toasts").append(e);
+  requestAnimationFrame(() => e.classList.add("on"));
+  setTimeout(() => { e.classList.remove("on"); setTimeout(() => e.remove(), 300); }, ms);
+}
+async function api(path, body, opt = {}) {
+  const init = body === undefined && !opt.post
+    ? { headers: { "X-Omni": "1" } }
+    : { method: "POST", headers: { "X-Omni": "1", "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}) };
+  const r = await fetch(path, init);
+  if (r.status === 401) { toast("Session expired — reopen the link printed in the terminal", 6000); throw new Error("not authorised"); }
+  let d = {}; try { d = await r.json(); } catch (_) {}
+  if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+  return d;
+}
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+};
+
+/* Focus preservation */
+function _focusKey(el) {
+  if (!el || el === document.body || el === document.documentElement) return null;
+  if (el.id) return { kind: "id", key: el.id };
+  if (el.dataset && el.dataset.persist) return { kind: "persist", key: el.dataset.persist };
+  if (el.classList && el.classList.contains("sess")) {
+    return { kind: "sess", key: el.querySelector(".nm")?.textContent || "" };
+  }
+  return null;
+}
+function _findByFocusKey(fk) {
+  if (!fk) return null;
+  if (fk.kind === "id") return document.getElementById(fk.key);
+  if (fk.kind === "persist") {
+    return document.querySelector(`[data-persist="${fk.key.replace(/"/g, '\\"')}"]`);
+  }
+  return null;
+}
+let _focusRestore = null;
+function withFocus(fn) {
+  const el = document.activeElement;
+  const fk = _focusKey(el);
+  const selStart = el && typeof el.selectionStart === "number" ? el.selectionStart : null;
+  const selEnd = el && typeof el.selectionEnd === "number" ? el.selectionEnd : null;
+  try { return fn(); }
+  finally {
+    _focusRestore = { fk, selStart, selEnd };
+    requestAnimationFrame(() => {
+      const r = _focusRestore;
+      _focusRestore = null;
+      if (!r || !r.fk) return;
+      const target = _findByFocusKey(r.fk);
+      if (!target || target === document.activeElement) return;
+      try {
+        target.focus({ preventScroll: true });
+        if (r.selStart != null && typeof target.setSelectionRange === "function") {
+          target.setSelectionRange(r.selStart, r.selEnd ?? r.selStart);
+        }
+      } catch (_) {}
+    });
+  }
+}
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)),
+  b => b.toString(16).padStart(2, "0")).join("");
+
+function inline(text) {
+  const frag = document.createDocumentFragment();
+  // `[local file: …]` must match before the generic [label](url) pattern.
+  const re = /(`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|(?<![\w*])\*[^*\s][^*]*\*(?![\w*])|\[local file: [^\]]+\]|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>)\]]+[^\s<>)\].,;:!?])/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) frag.append(text.slice(last, m.index));
+    const t = m[0];
+    if (t[0] === "`") frag.append(h("code", { text: t.slice(1, -1) }));
+    else if (t.startsWith("**")) frag.append(h("b", { text: t.slice(2, -2) }));
+    else if (t.startsWith("~~")) frag.append(h("s", { text: t.slice(2, -2) }));
+    else if (t[0] === "*") frag.append(h("em", { text: t.slice(1, -1) }));
+    else if (t.startsWith("[local file:")) {
+      frag.append(h("code", { text: t, style: "background:var(--accent-soft);color:var(--accent);padding:1px 6px;border-radius:5px;font-size:11.5px" }));
+    } else if (t[0] === "h") {
+      frag.append(h("a", { href: t, target: "_blank", rel: "noopener noreferrer", text: t.length > 70 ? t.slice(0, 67) + "…" : t }));
+    } else {
+      const mm = /\[([^\]]+)\]\(([^)]+)\)/.exec(t);
+      const url = /^https?:\/\//i.test(mm[2]) ? mm[2] : "#";
+      frag.append(h("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: mm[1] }));
+    }
+    last = m.index + t.length;
+  }
+  if (last < text.length) frag.append(text.slice(last));
+  return frag;
+}
+function md(src) {
+  const root = document.createElement("div");
+  const parts = String(src).split(/```/);
+  parts.forEach((part, i) => {
+    if (i % 2) {
+      const nl = part.indexOf("\n");
+      const lang = nl > -1 ? part.slice(0, nl).trim().slice(0, 20) : "";
+      const body = nl > -1 ? part.slice(nl + 1) : part;
+      const code = h("code", { text: body.replace(/\n$/, "") });
+      const pre = h("pre", {}, code);
+      const copyBtn = h("button", { class: "copy-code", text: "Copy", onclick: () => { copyText(code.textContent); copyBtn.textContent = "Copied"; setTimeout(() => copyBtn.textContent = "Copy", 1400); } });
+      root.append(h("div", { style: "position:relative", class: lang ? "hasLang" : "" }, lang ? h("span", { class: "codelang", text: lang }) : null, pre, copyBtn));
+      return;
+    }
+    const lines = part.split("\n");
+    let list = null, para = null, quote = null, i2 = 0;
+    const closeAll = () => { list = para = quote = null; };
+    const isRow = (l) => /^\s*\|.*\|\s*$/.test(l);
+    const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+    while (i2 < lines.length) {
+      const ln = lines[i2];
+      let m;
+      // table: header row followed by a separator row
+      if (isRow(ln) && i2 + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i2 + 1])) {
+        closeAll();
+        const head = cells(ln), aligns = cells(lines[i2 + 1]).map(c => c.endsWith(":") ? (c.startsWith(":") ? "center" : "right") : "left");
+        const tbody = h("tbody");
+        i2 += 2;
+        while (i2 < lines.length && isRow(lines[i2])) {
+          const cs = cells(lines[i2]);
+          tbody.append(h("tr", {}, ...head.map((_, ci) => h("td", { style: "text-align:" + aligns[ci] }, inline(cs[ci] || "")))));
+          i2++;
+        }
+        root.append(h("div", { class: "tblwrap" }, h("table", {},
+          h("thead", {}, h("tr", {}, ...head.map((c, ci) => h("th", { style: "text-align:" + aligns[ci] }, inline(c))))), tbody)));
+        continue;
+      }
+      if (!ln.trim()) { closeAll(); i2++; continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(ln)) { closeAll(); root.append(h("hr")); i2++; continue; }
+      if ((m = /^\s*>\s?(.*)/.exec(ln))) {
+        list = para = null;
+        if (!quote) { quote = h("blockquote"); root.append(quote); }
+        quote.append(h("p", {}, inline(m[1])));
+        i2++; continue;
+      }
+      quote = null;
+      if ((m = /^\s*([-*+]|\d+[.)])\s+(.*)/.exec(ln))) {
+        para = null;
+        const tag = /\d/.test(m[1]) ? "ol" : "ul";
+        if (!list || list.tagName.toLowerCase() !== tag) { list = h(tag); root.append(list); }
+        const task = /^\[( |x|X)\]\s+(.*)/.exec(m[2]);
+        const li = h("li", {});
+        if (task) { li.append(h("input", { type: "checkbox", disabled: true, checked: task[1] !== " " }), inline(task[2])); li.style.listStyle = "none"; li.style.marginLeft = "-1.2em"; }
+        else li.append(inline(m[2]));
+        list.append(li);
+        i2++; continue;
+      }
+      if ((m = /^(#{1,4})\s+(.*)/.exec(ln))) { closeAll(); root.append(h("h" + m[1].length, {}, inline(m[2]))); i2++; continue; }
+      list = null;
+      if (!para) { para = h("p"); root.append(para); } else para.append(document.createElement("br"));
+      para.append(inline(ln.trim()));
+      i2++;
+    }
+  });
+  return root;
+}
+
+let sid = store.get("omni_sid") || rid(), cursor = 0, busy = false, polling = false;
+let lastRoute = null;
+store.set("omni_sid", sid);
+const msgs = $("#msgs"), logEl = $("#log"), toolEls = {};
+function atBottom() { return logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 140; }
+function scrollToBottom() {
+  logEl.scrollTop = logEl.scrollHeight;
+  $("#scrollDown").classList.remove("on");
+  const inp = $("#inp");
+  if (inp) { try { inp.focus({ preventScroll: true }); } catch (_) {} }
+}
+function maybeShowScrollDown() { $("#scrollDown").classList.toggle("on", !atBottom()); }
+logEl.addEventListener("scroll", maybeShowScrollDown);
+$("#scrollDown").onclick = scrollToBottom;
+
+function add(el) {
+  const stick = atBottom();
+  clearEmpty();
+  msgs.append(el);
+  if (stick) scrollToBottom();
+  else maybeShowScrollDown();
+  return el;
+}
+function clearEmpty() { const e = $("#emptyState"); if (e) e.remove(); }
+function showEmpty() {
+  const examples = [
+    ["Understand this codebase", "Reads the project, runs the tests, writes a short architecture note.", "Review the code in the workspace: explain the architecture, run the tests, and write REVIEW.md"],
+    ["Research and summarise", "Searches the web, reads the sources, answers with links.", "Research the current best practices for "],
+    ["Turn notes into a Word report", "Builds a .docx with headings; your wording stays.", "Create a Word report from my notes in "],
+    ["Do this every morning", "Schedule a recurring task (cron) that runs while Omni is open.", "Every weekday at 9am, summarise the git log of the workspace into STANDUP.md"],
+  ];
+  const ready = S ? (S.pools || []).reduce((n, p) => n + (p.counts ? p.counts.ready : (p.keys || []).length), 0) : null;
+  const kids = [
+    h("h2", { text: "What should Omni work on?" }),
+    h("div", { text: "It reads and edits files, runs commands, browses the web and learns the way you work. It asks before anything risky." }),
+  ];
+  if (ready === 0) {
+    kids.push(h("div", { class: "setup" },
+      h("b", { text: "Add an API key to begin. " }),
+      "Omni needs one model provider (Gemini, OpenRouter, Groq, OpenAI, Ollama…). ",
+      h("button", { class: "primary", style: "margin-left:6px", text: "Open Keys & models", onclick: () => openRight("keys") })));
+  }
+  kids.push(h("div", { class: "ex" }, ...examples.map(([t, sub, prompt]) =>
+      h("button", { type: "button", onclick: () => { $("#inp").value = prompt; $("#inp").focus(); autoGrow(); } },
+        h("div", { class: "t", text: t }), h("div", { class: "s", text: sub })))));
+  kids.push(h("div", { class: "hints" },
+    h("span", {}, h("kbd", { text: "Ctrl K" }), " commands"),
+    h("span", {}, h("kbd", { text: "/" }), " focus the message box"),
+    h("span", {}, h("kbd", { text: "Esc" }), " close panels")));
+  msgs.append(h("div", { class: "empty", id: "emptyState" }, ...kids));
+}
+
+const KIND_LABEL = { rate:"rate-limited", auth:"invalid key", quota:"out of quota", model:"model unavailable",
+  billing:"no credits", server:"service error", network:"network error", empty:"empty reply",
+  param:"bad parameters", tools:"no tool support", fatal:"error" };
+function humanizeRecent(list) {
+  if (!list) return list;
+  return list.map(line => {
+    const m = /^(\S+) \[([^\]]+)\] -> (\S+)/.exec(line);
+    if (!m) return line;
+    return `${m[1]} (${m[2]}) ${KIND_LABEL[m[3]] || m[3]}`;
+  });
+}
+
+let statusState = {};
+function renderStatus() {
+  const w = $("#working");
+  if (!busy) { w.replaceChildren(); return; }
+  const info = statusState;
+  if (!info.title && !info.detail && !info.recent) {
+    w.replaceChildren(h("div", { class: "msg asst typing" },
+      h("div", { class: "bubble" },
+        h("span", { class: "dot" }), h("span", { class: "dot" }), h("span", { class: "dot" }))));
+    return;
+  }
+  const card = h("div", { class: "status-card" });
+  card.append(h("div", { class: "title" },
+    h("span", { class: "spin" }),
+    h("span", { text: info.title || "Working…" }),
+    info.route ? h("span", { class: "small", text: " · " + info.route }) : null));
+  if (info.detail) card.append(h("div", { class: "detail", text: info.detail }));
+  const recent = humanizeRecent(info.recent);
+  if (recent && recent.length) {
+    const ul = h("ul");
+    for (const r of recent.slice(-6)) ul.append(h("li", { text: r }));
+    card.append(ul);
+  }
+  card.append(h("div", { class: "foot" }, h("button", { class: "danger", text: "Stop", onclick: doStop })));
+  w.replaceChildren(card);
+}
+function updateStatus(patch) { statusState = Object.assign({}, statusState, patch); renderStatus(); }
+let _liveTimer = null, _liveStart = 0;
+function _startLiveTimer() {
+  if (_liveTimer) return;
+  _liveStart = Date.now();
+  $("#liveTimer").style.display = "flex";
+  _liveTimer = setInterval(() => {
+    const s = Math.max(0, Math.floor((Date.now() - _liveStart) / 1000));
+    const el = $("#liveElapsed");
+    if (el) el.textContent = s + "s";
+  }, 500);
+}
+function _stopLiveTimer() {
+  if (_liveTimer) { clearInterval(_liveTimer); _liveTimer = null; }
+  $("#liveTimer").style.display = "none";
+}
+function _setLiveStage(s) {
+  const el = $("#liveStage");
+  if (el && s) el.textContent = s;
+}
+function setBusy(b, reset = true) {
+  const hadFocus = document.activeElement === $("#stop") || document.activeElement === $("#send");
+  busy = b;
+  $("#send").style.display = b ? "none" : "";
+  $("#stop").style.display = b ? "" : "none";
+  if (b) { $("#stop").disabled = false; _startLiveTimer(); }
+  else { _stopLiveTimer(); }
+  if (reset) statusState = {};
+  renderStatus();
+  maybeShowScrollDown();
+  if (hadFocus) {
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body && $("#inp")) {
+        $("#inp").focus({ preventScroll: true });
+      }
+    });
+  }
+  if (!b) {
+    requestAnimationFrame(() => { scrollToBottom(); });
+  }
+}
+
+function actionsFor(kind, ev) {
+  const kids = [];
+  if (kind === "user") {
+    if (typeof ev.idx === "number") kids.push(h("button", { text: "Edit", onclick: (e) => editMsg(e, ev) }));
+    kids.push(h("button", { text: "Copy", onclick: () => copyText(ev.text) }));
+    if (typeof ev.idx === "number") kids.push(h("button", { text: "Delete", onclick: (e) => deleteMsg(e, ev) }));
+  } else if (kind === "assistant") {
+    kids.push(h("button", { text: "Retry", onclick: (e) => retryMsg(e, ev) }));
+    kids.push(h("button", { text: "Copy", onclick: () => copyText(ev.text) }));
+  } else if (kind === "final") {
+    kids.push(h("button", { text: "Retry", onclick: (e) => retryMsg(e, ev) }));
+    kids.push(h("button", { text: "Copy", onclick: () => copyText(ev.text) }));
+    if (typeof ev.idx === "number") kids.push(h("button", { text: "Delete", onclick: (e) => deleteMsg(e, ev) }));
+  }
+  return h("div", { class: "msg-actions" }, ...kids);
+}
+
+// ---- live (streaming) assistant bubble -------------------------------------
+let liveEl = null, liveText = "", liveRaf = 0;
+function liveClear() {
+  if (liveEl) { liveEl.remove(); liveEl = null; }
+  liveText = ""; liveRaf = 0;
+}
+function liveAppend(t) {
+  if (!liveEl) {
+    liveEl = h("div", { class: "msg asst live" }, h("div", { class: "bubble" }));
+    add(liveEl);
+  }
+  liveText += t;
+  if (liveRaf) return;
+  liveRaf = requestAnimationFrame(() => {
+    liveRaf = 0;
+    if (!liveEl) return;
+    const stick = atBottom();
+    liveEl.firstChild.replaceChildren(md(liveText));
+    if (stick) scrollToBottom();
+  });
+}
+
+function render(ev) {
+  if (ev.type === "assistant" || ev.type === "final" || ev.type === "error" || ev.type === "assistant_reset") liveClear();
+  switch (ev.type) {
+    case "assistant_delta": liveAppend(ev.text || ""); return;
+    case "assistant_reset": return;
+    case "user": return add(h("div", { class: "msg user" },
+      h("div", { class: "bubble", text: ev.text }), actionsFor("user", ev)));
+    case "assistant": return add(h("div", { class: "msg asst mid" }, h("div", { class: "bubble" }, md(ev.text)), actionsFor("assistant", ev)));
+    case "final": return add(h("div", { class: "msg asst" }, h("div", { class: "bubble" }, md(ev.text)), actionsFor("final", ev)));
+    case "tool": {
+      let args = ev.text || "", pretty = args;
+      try {
+        const o = JSON.parse(args);
+        pretty = JSON.stringify(o, null, 1);
+        args = Object.entries(o).map(([k, v]) => k + "=" + (typeof v === "string" ? v : JSON.stringify(v)).replace(/\s+/g, " ")).join("  ");
+      } catch (_) {}
+      const t0 = performance.now();
+      const d = h("details", { class: "tool", "data-status": "run" },
+        h("summary", {}, h("span", { class: "st" }), h("span", { class: "n", text: ev.name }),
+          h("span", { class: "a", text: args.slice(0, 160) }),
+          h("span", { class: "d", "data-t0": String(t0) })),
+        h("pre", { text: pretty }));
+      if (ev.id) toolEls[ev.id] = d;
+      return add(d);
+    }
+    case "tool_result": {
+      const d = toolEls[ev.id]; if (!d) return;
+      d.querySelector(".st").classList.add(ev.ok ? "ok" : "bad");
+      d.dataset.status = ev.ok ? "ok" : "bad";
+      const dt = d.querySelector(".d");
+      if (dt && dt.dataset.t0) { const s = ((performance.now() - Number(dt.dataset.t0)) / 1000).toFixed(1); dt.textContent = s + "s"; }
+      if (!d.querySelector("pre.stream")) d.append(h("pre", { text: ev.text }));
+      else if (!ev.ok) d.append(h("pre", { text: "ERROR (see stream above):\n" + ev.text }));
+      if ((ev.text || "").length >= 1500 && ev.id) {
+        const a = h("a", {
+          href: `/api/tool_result?session=${encodeURIComponent(sid)}&id=${encodeURIComponent(ev.id)}`,
+          target: "_blank", rel: "noopener noreferrer",
+          style: "display:inline-block;margin:6px 12px 10px;font-size:11.5px;color:var(--accent);text-decoration:none",
+          text: "⤓ full output",
+        });
+        d.append(a);
+      }
+      return;
+    }
+    case "tool_stream": {
+      const d = toolEls[ev.id]; if (!d) return;
+      if (!d.open) d.open = true;
+      let pre = d.querySelector("pre.stream");
+      if (!pre) {
+        pre = h("pre", { class: "stream" });
+        pre.append(document.createTextNode(""));
+        d.append(pre);
+      }
+      pre.firstChild.appendData(ev.text);
+      const nearBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+      if (nearBottom) pre.scrollTop = pre.scrollHeight;
+      if (atBottom()) scrollToBottom(); else maybeShowScrollDown();
+      return;
+    }
+    case "notice": return add(h("div", { class: "note", text: "↪ " + ev.text }));
+    case "progress": {
+      updateStatus({ title: ev.title || "Working", detail: ev.detail,
+                     recent: ev.recent, route: ev.route });
+      if (ev.title) _setLiveStage(ev.title);
+      if (typeof ev.elapsed === "number") {
+        const el = $("#liveElapsed");
+        if (el) el.textContent = ev.elapsed + "s";
+      }
+      return;
+    }
+    case "verify": return add(h("div", { class: "note verify", text: ev.text }));
+    case "route": {
+      lastRoute = ev;
+      const c = $("#routeChip");
+      c.replaceChildren("answering: ", h("b", { text: ev.text }));
+      c.title = `pool=${ev.pool} · key=${ev.provider} · model=${ev.model} · reason=${ev.reason || "primary"}`;
+      updateStatus({ route: ev.text });
+      return;
+    }
+    case "error": {
+      // Soft message only. Full diagnostics are in the terminal / log file
+      // (openable via the "Diagnostics" link below).
+      const el = add(h("div", { class: "note err" },
+        h("div", { text: ev.text || "Something went wrong. Please try again." }),
+        h("div", { style: "margin-top:6px;display:flex;gap:8px;flex-wrap:wrap" },
+          h("button", { text: "Retry", onclick: (e) => retryMsg(e, {}) }),
+          h("button", { text: "Diagnostics", onclick: () => openDiagnostics() }))));
+      requestAnimationFrame(() => { try { $("#inp").focus({ preventScroll: true }); } catch (_) {} });
+      return el;
+    }
+    case "approval": return askApproval(ev);
+    case "approval_done": if (pendingApproval && pendingApproval.id === ev.id) closeModal(); return;
+  }
+}
+
+async function poll() {
+  if (polling) return; polling = true; let fails = 0;
+  try {
+    while (true) {
+      let d;
+      try { d = await api(`/api/poll?session=${sid}&after=${cursor}&wait=15`); fails = 0; }
+      catch (e) {
+        if (/not authorised|authoris/.test(e.message)) { toast("Session expired — reopen the link from the terminal"); setBusy(false); break; }
+        if (++fails >= 5) { toast("Lost connection to the Omni server: " + e.message, 6000); setBusy(false); break; }
+        await new Promise(r => setTimeout(r, Math.min(1000 * 2 ** fails, 8000)));
+        continue;
+      }
+      cursor = d.next;
+      let done = false;
+      for (const ev of d.events) { if (ev.type === "user") continue; if (ev.type === "done") done = true; else render(ev); }
+      if (done || (!d.busy && !d.events.length)) {
+        liveClear();
+        setBusy(false);
+        refreshKeys();
+        loadSessions();
+        loadShellJobs();
+        requestAnimationFrame(() => { scrollToBottom(); });
+        break;
+      }
+    }
+  } finally { polling = false; }
+}
+
+async function send() {
+  const inp = $("#inp");
+  const t = inp.value.trim(); if (!t || busy) return;
+  const restore = inp.value;
+  inp.value = ""; autoGrow();
+  try { inp.focus({ preventScroll: true }); } catch (_) {}
+  store.set("omni_draft_" + sid, "");
+  try {
+    const r = await api("/api/chat", { session: sid, text: t });
+    render({ type: "user", text: t, idx: (typeof r.user_idx === "number" ? r.user_idx : undefined) });
+    cursor = r.cursor;
+    statusState = {};
+    setBusy(true, false);
+    poll();
+  } catch (e) {
+    inp.value = restore; autoGrow();
+    render({ type: "error", text: e.message });
+  }
+}
+async function doStop() {
+  if ($("#stop").disabled) return;
+  $("#stop").disabled = true;
+  try { await api("/api/stop", { session: sid }); toast("Stopping…"); }
+  catch (e) { toast(e.message); $("#stop").disabled = false; return; }
+  updateStatus({ title: "Stopping…", detail: "releasing tools and approvals" });
+  setTimeout(() => { $("#stop").disabled = false; }, 3000);
+}
+function autoGrow() { const i = $("#inp"); i.style.height = "auto"; i.style.height = Math.min(i.scrollHeight, 200) + "px"; }
+
+/* ---------------- STT ---------------- */
+let sttActive = false, sttCursor = 0, sttPollTimer = null;
+
+async function sttRefreshStatus() {
+  try {
+    const d = await api("/api/stt/status");
+    const btn = $("#micBtn");
+    if (!d.ok) {
+      btn.title = "STT unavailable: " + d.reason;
+      btn.disabled = true;
+      btn.style.opacity = "0.4";
+    } else {
+      btn.title = "Dictate (click to start; click again to stop)";
+      btn.disabled = false;
+      btn.style.opacity = "";
+    }
+  } catch (_) {}
+}
+
+async function sttStart() {
+  const inp = $("#inp");
+  const startVal = inp.value;
+  const sep = startVal && !startVal.endsWith(" ") ? " " : "";
+  try {
+    const d = await api("/api/stt/start", {});
+    if (!d.ok) { toast("STT: " + (d.error || "unavailable"), 6000); return; }
+  } catch (e) { toast("STT: " + e.message, 6000); return; }
+  sttActive = true;
+  sttCursor = 0;
+  $("#micBtn").classList.add("rec");
+  $("#micBtn").textContent = "⏹";
+  toast("Listening… speak now (click the mic again to stop)", 4000);
+  const pollOnce = async () => {
+    if (!sttActive) return;
+    try {
+      const d = await api(`/api/stt/poll?after=${sttCursor}`);
+      if (!d.active) { sttStop(true); return; }
+      if (d.error) { toast("STT error: " + d.error, 6000); sttStop(true); return; }
+      for (const ev of d.events) {
+        sttCursor = Math.max(sttCursor, ev.t);
+        if (ev.type === "partial") sttRenderPartial(inp, startVal + sep, ev.text);
+        else if (ev.type === "final") {
+          sttRenderPartial(inp, startVal + sep, "");
+          inp.value = (startVal + sep + ev.text + " ").replace(/\s+$/, " ") + (startVal ? "" : "");
+          autoGrow();
+        }
+      }
+    } catch (e) {}
+    if (sttActive) sttPollTimer = setTimeout(pollOnce, 200);
+  };
+  sttPollTimer = setTimeout(pollOnce, 200);
+}
+
+function sttRenderPartial(inp, prefix, partial) {
+  if (partial) inp.value = prefix + partial;
+  else inp.value = prefix;
+  autoGrow();
+}
+
+async function sttStop(silent) {
+  sttActive = false;
+  if (sttPollTimer) { clearTimeout(sttPollTimer); sttPollTimer = null; }
+  $("#micBtn").classList.remove("rec");
+  $("#micBtn").textContent = "🎤";
+  try { await api("/api/stt/stop", {}); } catch (_) {}
+  if (!silent) toast("Stopped listening");
+}
+
+$("#micBtn").onclick = () => { if (sttActive) sttStop(false); else sttStart(); };
+sttRefreshStatus();
+setInterval(sttRefreshStatus, 30000);
+
+async function loadChat() {
+  const stick = atBottom();
+  msgs.replaceChildren(); for (const k in toolEls) delete toolEls[k];
+  try {
+    const d = await api(`/api/history?session=${sid}`);
+    d.items.forEach(render); if (!d.items.length) showEmpty();
+    cursor = d.cursor;
+    $("#autoBox").checked = d.auto; $("#autoTog").classList.toggle("on", d.auto);
+    $("#autoBanner").classList.toggle("on", d.auto);
+    if (typeof d.strict === "boolean") { $("#strictBox").checked = d.strict; $("#strictTog").classList.toggle("on", d.strict); }
+    d.pending.forEach(p => askApproval({ id: p.id, text: p.action, tool: p.tool }));
+    if (d.busy) {
+      setBusy(true, false);
+      if (d.stage) _setLiveStage(d.stage);
+      if (typeof d.elapsed === "number" && d.elapsed > 0) {
+        _liveStart = Date.now() - d.elapsed * 1000;
+      }
+      poll();
+    } else setBusy(false);
+    if (stick) scrollToBottom();
+  } catch (e) { showEmpty(); toast(e.message, 5000); }
+}
+function timeAgo(sec) {
+  if (sec < 60) return sec + "s ago";
+  if (sec < 3600) return Math.round(sec / 60) + "m ago";
+  if (sec < 86400) return Math.round(sec / 3600) + "h ago";
+  return Math.round(sec / 86400) + "d ago";
+}
+let sessionsCache = [];
+let _sessSearchTimer = null;
+async function loadSessions() {
+  const q = ($("#sessSearch").value || "").trim();
+  try {
+    const url = q ? `/api/sessions?q=${encodeURIComponent(q)}` : "/api/sessions";
+    sessionsCache = await api(url);
+    const focused = document.activeElement;
+    const wasSearch = focused === $("#sessSearch");
+    const searchSel = wasSearch ? [focused.selectionStart, focused.selectionEnd] : null;
+    withFocus(renderSessions);
+    if (wasSearch && searchSel) {
+      requestAnimationFrame(() => {
+        const el = $("#sessSearch");
+        if (!el) return;
+        el.focus({ preventScroll: true });
+        try { el.setSelectionRange(searchSel[0], searchSel[1]); } catch (_) {}
+      });
+    }
+  } catch (_) {}
+}
+
+async function loadShellJobs() {
+  const box = $("#shelljobs"); if (!box) return;
+  try {
+    const d = await api("/api/shell_jobs");
+    window.__shellJobs = d.jobs || [];
+    if (!d.jobs.length) {
+      box.replaceChildren(h("div", { class: "small", style: "padding:4px 6px", text: "no background shells" }));
+      return;
+    }
+    box.replaceChildren(...d.jobs.map(j => h("div", {
+        class: "sess", title: j.cmd, style: "cursor:default"
+      },
+      h("span", { class: "nm", text: j.cmd.slice(0, 26) }),
+      j.alive ? h("span", { title: "Running", text: "●", style: "color:var(--ok);font-size:10px" })
+              : h("span", { title: "Exited", text: "○", style: "color:var(--muted);font-size:10px" }),
+      h("button", { text: "⧉", title: "Copy job id (" + j.id + ")", "aria-label": "Copy job id",
+        onclick: (e) => { e.stopPropagation(); copyText(j.id); } }),
+      h("button", { text: "log", title: "Open this job's log", "aria-label": "Open log",
+        onclick: (e) => {
+          e.stopPropagation();
+          if (!j.log) return toast("No log file for this job");
+          window.open("/api/shell_jobs/log?job_id=" + encodeURIComponent(j.id),
+                      "_blank", "noopener,noreferrer");
+        } }),
+      h("button", { class: "danger", text: "stop", title: "Kill this shell", disabled: !j.alive,
+        onclick: async (e) => {
+          e.stopPropagation();
+          if (!(await confirmDlg("Stop background job?",
+              "This will terminate:\n\n" + j.cmd, "Stop job"))) return;
+          try { await api("/api/shell_jobs/kill", { job_id: j.id }); loadShellJobs(); }
+          catch (err) { toast(err.message); }
+        } })
+    )));
+  } catch (e) { box.textContent = ""; }
+}
+
+function renderSessions() {
+  const box = $("#sessions"); box.replaceChildren();
+  const q = ($("#sessSearch").value || "").toLowerCase();
+  for (const s of sessionsCache) {
+    if (q && !s.title.toLowerCase().includes(q)) continue;
+    const t = Math.max(1, Math.round((Date.now() / 1000) - (s.mtime || 0)));
+    box.append(h("div", { class: "sess" + (s.id === sid ? " on" : ""), onclick: () => switchTo(s.id) },
+      h("span", { class: "nm", text: s.title, title: s.title }),
+      h("span", { class: "t", text: timeAgo(t) }),
+      s.busy ? h("span", { title: "Working…", text: "●", style: "color:var(--accent);font-size:10px;margin-left:2px" }) : null,
+      h("button", { title: "Rename chat", text: "✎", "aria-label": "Rename chat",
+        onclick: async e => {
+          e.stopPropagation();
+          const t = await promptDlg("Rename chat", "New name for this chat:", s.title);
+          if (t === null) return;
+          const nv = t.trim();
+          if (!nv || nv === s.title) return;
+          try { await api("/api/session/rename", { session: s.id, title: nv }); loadSessions(); } catch (e) { toast(e.message); }
+        } }),
+      h("button", { title: "Delete chat", text: "✕", "aria-label": "Delete chat", onclick: async e => {
+        e.stopPropagation();
+        if (!(await confirmDlg("Delete chat?", "This chat will be removed permanently.", "Delete"))) return;
+        await api("/api/session/delete", { session: s.id });
+        if (s.id === sid) newChat(); else loadSessions();
+      } })));
+  }
+}
+$("#sessSearch").addEventListener("input", () => {
+  clearTimeout(_sessSearchTimer);
+  _sessSearchTimer = setTimeout(loadSessions, 200);
+});
+function switchTo(id) {
+  try { store.set("omni_draft_" + sid, $("#inp").value); } catch (_) {}
+  sid = id; store.set("omni_sid", sid);
+  $("#app").classList.remove("leftopen");
+  const draft = store.get("omni_draft_" + sid) || "";
+  $("#inp").value = draft; autoGrow();
+  loadChat(); loadSessions();
+}
+function newChat() { switchTo(rid()); }
+
+/* ---- confirm / prompt ---- */
+let _confirmResolve = null, _promptResolve = null;
+let _dialogOpen = false;
+function confirmDlg(title, msg, yesText = "OK") {
+  if (_dialogOpen) return Promise.resolve(false);
+  _dialogOpen = true;
+  $("#confirmTitle").textContent = title;
+  $("#confirmMsg").textContent = msg;
+  $("#confirmYes").textContent = yesText;
+  $("#confirm").classList.add("on");
+  setTimeout(() => { try { $("#confirmYes").focus(); } catch (_) {} }, 0);
+  return new Promise(resolve => { _confirmResolve = resolve; });
+}
+function closeConfirm(result) {
+  $("#confirm").classList.remove("on");
+  _dialogOpen = false;
+  const r = _confirmResolve; _confirmResolve = null; if (r) r(result);
+}
+function promptDlg(title, msg, initial = "") {
+  if (_dialogOpen) return Promise.resolve(null);
+  _dialogOpen = true;
+  $("#confirmTitle").textContent = title;
+  $("#confirmMsg").textContent = msg;
+  let box = $("#confirmInput");
+  if (!box) {
+    box = h("input", { id: "confirmInput", style: "width:100%;margin:8px 0 14px", spellcheck: false });
+    $("#confirmMsg").before(box);
+  }
+  box.value = initial;
+  $("#confirmYes").textContent = "Save";
+  $("#confirm").classList.add("on");
+  setTimeout(() => { box.focus(); box.select(); }, 0);
+  box.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); closePrompt(box.value ?? ""); }
+    else if (e.key === "Escape") { e.preventDefault(); closePrompt(null); }
+  };
+  return new Promise(resolve => { _promptResolve = resolve; });
+}
+function closePrompt(result) {
+  $("#confirm").classList.remove("on");
+  _dialogOpen = false;
+  const r = _promptResolve; _promptResolve = null; if (r) r(result);
+}
+$("#confirmYes").onclick = () => {
+  if (_promptResolve) {
+    const el = $("#confirmInput");
+    closePrompt(el ? (el.value ?? "") : null);
+  } else closeConfirm(true);
+};
+$("#confirmNo").onclick = () => { if (_promptResolve) closePrompt(null); else closeConfirm(false); };
+$("#confirm").onclick = e => { if (e.target.id === "confirm") { if (_promptResolve) closePrompt(null); else closeConfirm(false); } };
+
+let pendingApproval = null;
+function askApproval(ev) {
+  pendingApproval = ev;
+  $("#modalAction").textContent = ev.text;
+  $("#modalRemember").checked = false;
+  $("#modalRemember").parentElement.style.display = ev.tool ? "" : "none";
+  const hdr = $("#modalTitle");
+  const t = ev.tool || "action";
+  hdr.textContent = `Omni wants to ${t === "run_shell" ? "run a shell command" : (ev.tool ? `use ${t}` : "act")}`;
+  hdr.title = `Chat: ${sid} · Tool: ${t}`;
+  $("#modal").classList.add("on");
+  setTimeout(() => { try { $("#allow").focus(); } catch (_) {} }, 0);
+}
+function closeModal() { pendingApproval = null; $("#modal").classList.remove("on"); }
+async function answer(allow) {
+  const p = pendingApproval; if (!p) return;
+  const remember = $("#modalRemember").checked;
+  closeModal();
+  try { await api("/api/approve", { session: sid, id: p.id, allow, remember }); }
+  catch (e) { toast(e.message); }
+}
+document.addEventListener("keydown", e => {
+  if (e.isComposing) return;
+  if ($("#modal").classList.contains("on")) {
+    if (e.key === "Escape") { e.preventDefault(); answer(false); return; }
+    if (e.key === "Enter") {
+      const focused = document.activeElement;
+      e.preventDefault();
+      if (focused && focused.id === "deny") answer(false);
+      else answer(true);
+      return;
+    }
+    return;
+  }
+  if ($("#confirm").classList.contains("on")) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (_promptResolve) closePrompt(null); else closeConfirm(false);
+      return;
+    }
+    if (e.key === "Enter") {
+      const focused = document.activeElement;
+      e.preventDefault();
+      if (_promptResolve) {
+        if (focused && focused.id === "confirmNo") closePrompt(null);
+        else { const el = $("#confirmInput"); closePrompt(el ? (el.value ?? "") : null); }
+      } else {
+        if (focused && focused.id === "confirmNo") closeConfirm(false);
+        else closeConfirm(true);
+      }
+      return;
+    }
+    return;
+  }
+  if ($("#browse") && e.key === "Escape") $("#browse").remove();
+});
+
+function entrable(input, action) {
+  input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); action(); } });
+  return input;
+}
+
+let S = null, modelCache = {};
+
+async function act(fn, okMsg) {
+  try {
+    const r = await fn();
+    if (okMsg) toast(typeof okMsg === "function" ? okMsg(r) : okMsg);
+    await refreshKeys(true);
+    return r;
+  } catch (e) { toast(e.message, 6000); }
+}
+
+function snapshotInputs() {
+  const snap = {}, pane = $("#pane-keys");
+  if (!pane) return snap;
+  pane.querySelectorAll("[data-persist]").forEach(el => { snap[el.dataset.persist] = el.value; });
+  return snap;
+}
+function restoreInputs(snap) {
+  const pane = $("#pane-keys");
+  if (!pane) return;
+  pane.querySelectorAll("[data-persist]").forEach(el => { if (snap[el.dataset.persist] !== undefined) el.value = snap[el.dataset.persist]; });
+}
+
+async function refreshKeys(force, keepFocus = true, lite = true) {
+  const pane = $("#pane-keys");
+  if (!force && keepFocus && pane.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const url = lite ? "/api/state?lite=1" : "/api/state";
+  try { S = await api(url); } catch (e) { return; }
+  for (const p of S.pools || []) {
+    if (!modelCache[p.pool] && p.keys && p.keys.length && Array.isArray(p.keys[0].models) && p.keys[0].models.length) {
+      modelCache[p.pool] = p.keys[0].models;
+    }
+  }
+  $("#wsChip").replaceChildren("workspace: ", h("b", { text: S.workspace }));
+  $("#bgBox").checked = !!S.shell_bg_default;
+  $("#bgTog").classList.toggle("on", !!S.shell_bg_default);
+  renderKeys();
+  renderMcp();
+  updateSideStatus();
+}
+
+function fmtUsedAt(ts) {
+  if (!ts) return "";
+  const sec = Math.max(1, Math.round(Date.now() / 1000 - ts));
+  return "used " + timeAgo(sec);
+}
+
+function renderKeys() {
+  return withFocus(_renderKeysInner);
+}
+function _renderKeysInner() {
+  const pane = $("#pane-keys");
+  const openKeys = new Set([...pane.querySelectorAll("details.kl")].filter(d => d.open).map(d => d.dataset.pool));
+  const savedScroll = pane.scrollTop;
+  const savedInputs = snapshotInputs();
+  pane.replaceChildren();
+  if (S.load_error) pane.append(h("div", { class: "note err", text: S.load_error }));
+
+  pane.append(h("div", { class: "card" },
+    h("h3", { text: "Rotation" }),
+    h("div", { class: "row" },
+      h("select", { onchange: e => act(() => api("/api/strategy", { strategy: e.target.value }), "Strategy saved") },
+        ...S.strategies.map(s => h("option", { value: s, selected: s === S.strategy,
+          text: s === "round_robin" ? "round robin — spread calls over all keys" : "failover — use keys in order" })))),
+    h("div", { class: "small", text: "Keys are scored by health, so a flaky key is deprioritized automatically. Rate limits cool the key; model-not-found cools the whole pool; daily quotas cool until midnight Pacific. The agent retries indefinitely (press Stop to cancel)." })));
+
+  pane.append(h("div", { class: "card" },
+    h("h3", { text: "Model selection" }),
+    h("div", { class: "row" },
+      h("select", { onchange: e => act(() => api("/api/modelmode", { mode: e.target.value }), "Model mode saved") },
+        h("option", { value: "manual", selected: (S.model_mode || "manual") === "manual", text: "manual — pool default + explicit fallbacks" }),
+        h("option", { value: "auto", selected: (S.model_mode || "manual") === "auto", text: "auto — rank discovered models per request" }))),
+    h("div", { class: "small", text: "auto mode ranks the models the provider advertises and walks the list until one answers. Per-pool, the Auto button below probes candidates with a tiny real call and picks a working main + fallback." })));
+
+  pane.append(h("div", { class: "card" },
+    h("h3", { text: "Models" }),
+    h("div", { class: "row" },
+      h("button", { class: "primary", text: "↻ Refresh all model lists",
+        onclick: async e => {
+          const t = e.target; t.textContent = "fetching…"; t.disabled = true;
+          try {
+            const r = await api("/api/refresh_all", {});
+            let total = 0;
+            for (const [pool, models] of Object.entries(r.models || {})) {
+              modelCache[pool] = models || []; total += modelCache[pool].length;
+            }
+            const nKeys = Object.keys(r.refreshed || {}).length;
+            const nPools = Object.keys(r.models || {}).length;
+            toast(`Refreshed ${nKeys} key(s) across ${nPools} pool(s) — ${total} models`);
+            await refreshKeys(true, true, false);
+          } catch (err) { toast(err.message, 6000); }
+          finally { t.textContent = "↻ Refresh all model lists"; t.disabled = false; }
+        } }),
+      h("span", { class: "small", text: "Each key's available models are fetched from its provider and shown in the dropdown next to it." }))));
+
+  if (!S.pools.length) pane.append(addServiceCard(savedInputs));
+  S.pools.forEach((p, i) => pane.append(poolCard(p, i, openKeys.has(p.pool), savedInputs)));
+  if (S.pools.length) pane.append(addServiceCard(savedInputs));
+  requestAnimationFrame(() => { pane.scrollTop = savedScroll; restoreInputs(savedInputs); });
+}
+
+function badge(txt, cls) { return h("span", { class: "badge " + (cls || ""), text: txt }); }
+function fmtTime(s) { return s >= 3600 ? Math.round(s / 3600) + "h" : s >= 60 ? Math.round(s / 60) + "m" : s + "s"; }
+
+function poolCard(p, idx, open) {
+  const dl = h("datalist", { id: "dl-" + p.pool });
+  (modelCache[p.pool] || []).forEach(m => dl.append(h("option", { value: m })));
+  const mIn = h("input", { value: p.model, list: "dl-" + p.pool, placeholder: "model id", spellcheck: false, "data-persist": "model-" + p.pool });
+  const note = h("span", { class: "small" });
+  const loadModels = async refresh => {
+    note.textContent = "loading model list…";
+    try {
+      const d = await api(`/api/models?pool=${encodeURIComponent(p.pool)}${refresh ? "&refresh=1" : ""}`);
+      modelCache[p.pool] = d.models;
+      dl.replaceChildren(...d.models.map(m => h("option", { value: m })));
+      note.textContent = d.models.length
+        ? d.models.length + " models available — click the box and type to filter" +
+          (d.listed === false ? "  ⚠ the current model is NOT in this list" : "")
+        : (d.note || "this service has no model list — type the id");
+      note.style.color = d.listed === false ? "var(--warn)" : "";
+    } catch (e) { note.textContent = e.message; }
+  };
+  const applyModel = () => act(async () => await api("/api/pool/model", { pool: p.pool, model: mIn.value }),
+    r => r.listed === false ? "Saved — but this model is not in the service's list, it may fail" : "Model set for all " + p.keys.length + " keys");
+  entrable(mIn, applyModel);
+
+  const autoBtn = h("button", { class: "auto-btn", title: "Probe candidates with a tiny real call and pick a working main + fallback for this pool", text: "Auto",
+    onclick: async e => {
+      const t = e.target; t.textContent = "probing…"; t.disabled = true;
+      try {
+        const r = await api("/api/pool/auto", { pool: p.pool });
+        if (!r.saved) { toast(r.note || "No model answered — check keys/models", 6000); }
+        else {
+          toast(`${p.pool}: main=${r.main}` + (r.fallback ? `, fallback=${r.fallback}` : " (no distinct fallback)"), 6000);
+          mIn.value = r.main;
+          if (r.fallback) fbIn.value = r.fallback;
+          await refreshKeys(true, true, false);
+        }
+      } catch (err) { toast(err.message, 6000); }
+      finally { t.textContent = "Auto"; t.disabled = false; }
+    } });
+
+  const fbIn = h("input", { value: p.fallbacks.join(", "), placeholder: "optional, e.g. gemini-2.5-flash-lite, gemini-2.0-flash", spellcheck: false, list: "dl-" + p.pool, "data-persist": "fb-" + p.pool });
+  const saveFb = () => act(async () => {
+    const r = await api("/api/pool/fallbacks", { pool: p.pool, models: fbIn.value });
+    if (r.dropped && r.dropped.length)
+      toast(`Ignored ${r.dropped.length} entr(ies) equal to the main model`, 5000);
+    return r;
+  }, "Fallback models saved");
+  entrable(fbIn, saveFb);
+
+  const c = p.counts;
+  const keysList = h("details", { class: "kl", "data-pool": p.pool, open: open || undefined },
+    h("summary", { class: "small", text: p.keys.length + " key(s) — show / hide" }),
+    h("div", { class: "keys" }, ...p.keys.map(k => {
+      const used = fmtUsedAt(k.last_used_at);
+      const infoText = k.status === "ready"
+        ? `${used ? used + " · " : ""}ok ${k.ok} · fail ${k.fail}`
+        : `${k.status === "auth" ? "INVALID KEY" : k.status} ${fmtTime(k.remaining)}${k.reason ? " — " + k.reason : ""}`;
+      const infoTitle = [k.reason, k.last_error, "score=" + k.score, used].filter(Boolean).join(" · ");
+      return h("div", { class: "k" },
+        h("span", { class: "dot " + k.status, title: k.status }),
+        h("span", { class: "nm", text: k.name }),
+        h("span", { class: "mk", text: k.masked }),
+        h("span", { class: "info", title: infoTitle, text: infoText }),
+        h("input", { value: k.model || "", list: "dl-" + p.pool, placeholder: "model id", spellcheck: false,
+          "data-persist": "key-model-" + k.name,
+          onchange: e => act(() => api("/api/key/model", { name: k.name, model: e.target.value }), "Model set for " + k.name) }),
+        h("button", { text: "↻", title: "Refresh this key's model list",
+          onclick: e => { e.target.textContent = "…"; act(() => api(`/api/key/models?name=${encodeURIComponent(k.name)}&refresh=1`), "Refreshed " + k.name).finally(() => e.target.textContent = "↻"); } }),
+        h("button", { text: "test", title: "Send a real tiny request with this key",
+          onclick: ev => { ev.target.textContent = "…"; act(async () => (await api("/api/keys/test", { name: k.name })).results[0],
+            r => r.ok ? k.name + " works" : k.name + ": " + r.text.slice(0, 120)).finally(() => ev.target.textContent = "test"); } }),
+        h("button", { class: "danger", text: "✕", title: "Remove this key",
+          onclick: async () => { if (await confirmDlg("Remove key?", "Remove " + k.name + " from the pool?", "Remove")) act(() => api("/api/keys/remove", { name: k.name }), "Removed"); } }));
+    })));
+
+  const addBox = h("textarea", { class: "keysbox", placeholder: "Paste more keys for this service — one per line or comma separated", spellcheck: false, "data-persist": "addkeys-" + p.pool });
+  const addKeysBtn = h("button", { text: "Add keys to " + p.pool,
+    onclick: () => addBox.value.trim() && act(async () => {
+      const r = await api("/api/keys/add", { pool: p.pool, keys: addBox.value });
+      addBox.value = ""; return r;
+    }, r => `Added ${r.added} key(s)` + (r.duplicates ? `, ${r.duplicates} duplicate(s) skipped` : "")) });
+  addBox.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addKeysBtn.click(); } });
+
+  return h("div", { class: "card" },
+    h("h3", {},
+      (idx === 0 ? "★ " : "") + p.pool,
+      badge(c.ready + " ready", c.ready ? "g" : "r"),
+      c.cooling ? badge(c.cooling + " cooling", "w") : null,
+      c.invalid ? badge(c.invalid + " invalid", "r") : null,
+      h("span", { style: "flex:1" }),
+      h("button", { class: "ghost", title: "Higher priority", "aria-label": "Higher priority", text: "▲", disabled: idx === 0,
+        onclick: () => act(() => { const n = S.pools.map(x => x.pool); [n[idx - 1], n[idx]] = [n[idx], n[idx - 1]]; return api("/api/pool/order", { names: n }); }, null) }),
+      h("button", { class: "ghost", title: "Lower priority", "aria-label": "Lower priority", text: "▼", disabled: idx === S.pools.length - 1,
+        onclick: () => act(() => { const n = S.pools.map(x => x.pool); [n[idx + 1], n[idx]] = [n[idx], n[idx + 1]]; return api("/api/pool/order", { names: n }); }, null) })),
+    h("div", { class: "small", text: p.base_url }),
+    h("div", { class: "row" },
+      h("b", { text: "Model", style: "width:70px" }), mIn, autoBtn,
+      h("button", { class: "primary", text: "Apply", onclick: applyModel }),
+      h("button", { text: "List…", title: "Load the models this service offers", onclick: () => loadModels(true) })),
+    dl, h("div", { class: "row" }, note),
+    h("div", { class: "row" }, h("b", { text: "Fallback", style: "width:70px" }), fbIn,
+      h("button", { text: "Save", title: "Tried (on every key) when the chosen model is out of quota — quotas are per model", onclick: saveFb })),
+    h("div", { class: "row" },
+      h("button", { text: "Test one", onclick: e => { e.target.textContent = "testing…"; act(async () => (await api("/api/keys/test", { name: p.keys[0].name })).results, rs => rs[0].ok ? "Works: " + p.keys[0].name : "Failed: " + rs[0].text.slice(0, 140)).finally(() => e.target.textContent = "Test one"); } }),
+      p.keys.length > 1 ? h("button", { text: "Test all " + p.keys.length,
+        onclick: e => { e.target.textContent = "testing…"; act(async () => (await api("/api/keys/test", { pool: p.pool })).results, rs => rs.filter(r => r.ok).length + "/" + rs.length + " keys work").finally(() => e.target.textContent = "Test all " + p.keys.length); } }) : null,
+      h("button", { text: "Reset cooldowns", onclick: () => act(() => api("/api/keys/revive", { pool: p.pool }), "Cooldowns cleared") }),
+      h("button", { class: "danger", text: "Remove service",
+        onclick: async () => { if (await confirmDlg("Remove service?", "Remove " + p.pool + " and all its " + p.keys.length + " keys?", "Remove service")) act(() => api("/api/pool/remove", { pool: p.pool }), "Removed"); } })),
+    keysList,
+    h("div", { class: "row" }, addBox),
+    h("div", { class: "row" }, addKeysBtn));
+}
+
+function addServiceCard() {
+  const preset = h("select", {},
+    h("option", { value: "", text: "Custom / other…" }),
+    ...S.presets.map(p => h("option", { value: p.name, text: p.name })));
+  const name = h("input", { placeholder: "service name, e.g. groq", spellcheck: false, "data-persist": "add-svc-name" });
+  const url = h("input", { placeholder: "base URL (OpenAI-compatible, ends in /v1)", spellcheck: false, "data-persist": "add-svc-url" });
+  const model = h("input", { placeholder: "model id", spellcheck: false, "data-persist": "add-svc-model" });
+  const keys = h("textarea", { class: "keysbox", placeholder: "API key(s) — one per line or comma separated", spellcheck: false, "data-persist": "add-svc-keys" });
+  preset.addEventListener("change", () => {
+    const p = S.presets.find(x => x.name === preset.value);
+    if (p) { name.value = p.name; url.value = p.base_url; model.value = p.model; }
+  });
+  const addBtn = h("button", { class: "primary", text: "Add",
+    onclick: () => act(async () => {
+      const r = await api("/api/keys/add", { pool: name.value, base_url: url.value, model: model.value, keys: keys.value });
+      [name, url, model, keys].forEach(el => el.value = ""); return r;
+    }, r => `Added ${r.added} key(s)` + (r.duplicates ? `, ${r.duplicates} duplicate(s) skipped` : "")) });
+  [name, url, model].forEach(el => entrable(el, () => addBtn.click()));
+  keys.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addBtn.click(); } });
+  return h("div", { class: "card card-hero" },
+    h("h3", { text: "Add a service" }),
+    h("div", { class: "row" }, preset, name),
+    h("div", { class: "row" }, url),
+    h("div", { class: "row" }, model),
+    keys,
+    h("div", { class: "row" }, addBtn),
+    h("div", { class: "small", text: "Keys stay on this computer in data/providers.json and are never sent back to the browser." }));
+}
+
+/* MCP */
+function parseEnvLines(text) {
+  const out = {};
+  for (const raw of (text || "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const i = line.indexOf("=");
+    if (i <= 0) continue;
+    const k = line.slice(0, i).trim();
+    let v = line.slice(i + 1).trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    if (k) out[k] = v;
+  }
+  return out;
+}
+function dumpEnv(obj) {
+  return Object.entries(obj || {}).map(([k, v]) => `${k}=${v}`).join("\n");
+}
+function parseHeaderLines(text) {
+  const out = {};
+  for (const raw of (text || "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const i = line.indexOf(":");
+    if (i <= 0) continue;
+    out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  return out;
+}
+function dumpHeaders(obj) {
+  return Object.entries(obj || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+}
+function looksSecret(key) {
+  const k = (key || "").toLowerCase();
+  return /(token|key|secret|password|passwd|auth|credential|api|pat)/.test(k);
+}
+
+function mcpServerCard(m) {
+  const dl = h("details", { class: "mcp-card" },
+    h("summary", { style: "list-style:none;cursor:pointer" },
+      h("div", { class: "mcp-hd" },
+        h("span", { title: m.ready ? "running" : "not running",
+                    text: "●", style: `color:${m.ready ? "var(--ok)" : "var(--muted)"};font-size:11px` }),
+        h("span", { class: "nm", text: m.name }),
+        badge(m.tools + " tools", m.tools ? "g" : ""),
+        m.transport === "http" ? badge("http", "i") : badge("stdio", "w"),
+        h("span", { style: "flex:1" }),
+        h("button", { class: "ghost", text: "▾ Edit",
+          onclick: e => { e.stopPropagation(); toggleEdit(); } }))),
+    h("div", { class: "mcp-meta", text: m.command || m.url || "" }),
+    m.error ? h("div", { class: "note err", text: m.error }) : null,
+    m.tool_names && m.tool_names.length
+      ? h("div", { class: "mcp-meta", text: "Tools: " + m.tool_names.slice(0, 12).join(", ") + (m.tool_names.length > 12 ? "…" : "") })
+      : null,
+    h("div", { class: "mcp-actions" },
+      h("button", { text: m.ready ? "Stop" : "Start",
+        onclick: () => act(() => m.ready ? api("/api/mcp/stop", { name: m.name }) : api("/api/mcp/start", { name: m.name }),
+                           m.ready ? "Stopped" : r => `${m.name}: ${r.tools} tools`) }),
+      h("button", { text: "Restart", disabled: !m.ready,
+        onclick: () => act(() => api("/api/mcp/restart", { name: m.name }), r => `${m.name}: ${r.tools} tools`) }),
+      h("button", { class: "danger", text: "Delete",
+        onclick: async () => {
+          if (!(await confirmDlg("Delete MCP server?",
+              "This removes '" + m.name + "' from data/mcp.json and stops its process.",
+              "Delete"))) return;
+          act(() => api("/api/mcp/delete", { name: m.name }), "Deleted " + m.name);
+        } })),
+    h("div", { class: "mcp-edit", hidden: true }, mcpEditor(m)));
+
+  function toggleEdit() {
+    const box = dl.querySelector(".mcp-edit");
+    if (!box) return;
+    box.hidden = !box.hidden;
+    if (!box.hidden) box.querySelector("input")?.focus();
+  }
+  return dl;
+}
+
+function mcpEditor(m) {
+  const name = h("input", { value: m.name, placeholder: "server name", spellcheck: false });
+  const cmd = h("input", { value: m.command || "", placeholder: "command (e.g. npx) — leave blank for remote", spellcheck: false });
+  const args = h("input", { value: (m.args || []).join(" "), placeholder: "args, space-separated", spellcheck: false });
+  const url = h("input", { value: m.url || "", placeholder: "remote URL (leave blank for local)", spellcheck: false });
+  const prefilledEnv = (m.env_keys || []).map(k => `${k}=${looksSecret(k) ? "***" : ""}`).join("\n");
+  const envIn = h("textarea", {
+    class: "keysbox", spellcheck: false,
+    placeholder: "ENV vars, one KEY=VALUE per line. Use *** to keep an existing secret.",
+  });
+  envIn.value = prefilledEnv;
+  const prefilledHeaders = (m.header_keys || []).map(k => `${k}: ***`).join("\n");
+  const headersIn = h("textarea", {
+    class: "keysbox", spellcheck: false,
+    placeholder: "HTTP headers (remote only), one Header: value per line. Use *** to keep an existing secret.",
+  });
+  headersIn.value = prefilledHeaders;
+  const save = h("button", { class: "primary", text: "Save & restart",
+    onclick: () => act(() => api("/api/mcp/update", {
+      old_name: m.name,
+      name: name.value.trim(),
+      command: cmd.value.trim(),
+      args: args.value.split(/\s+/).filter(Boolean),
+      url: url.value.trim(),
+      env: parseEnvLines(envIn.value),
+      headers: parseHeaderLines(headersIn.value),
+      masked_secrets: true,
+    }), r => `Saved ${r.name}: ${r.tools} tools`) });
+  return h("div", { class: "mcp-form" },
+    h("label", { text: "Name" }), name,
+    h("label", { text: "Command (local stdio)" }), cmd,
+    h("label", { text: "Args" }), args,
+    h("label", { text: "URL (remote Streamable HTTP)" }), url,
+    h("label", { text: "Environment variables" }), envIn,
+    h("label", { text: "HTTP headers" }), headersIn,
+    h("div", { class: "mcp-actions" },
+      h("button", { text: "Cancel", onclick: e => { e.target.closest("details").querySelector(".mcp-edit").hidden = true; } }),
+      save));
+}
+
+function mcpAddCard() {
+  const name = h("input", { placeholder: "server name (e.g. filesystem)", spellcheck: false });
+  const cmd = h("input", { placeholder: "command (e.g. npx)", spellcheck: false });
+  const args = h("input", { placeholder: "args, space-separated", spellcheck: false });
+  const url = h("input", { placeholder: "remote URL (leave blank for local)", spellcheck: false });
+  const envIn = h("textarea", { class: "keysbox", spellcheck: false, placeholder: "ENV vars, one KEY=VALUE per line" });
+  const headersIn = h("textarea", { class: "keysbox", spellcheck: false, placeholder: "HTTP headers (remote only), one Header: value per line" });
+  const addBtn = h("button", { class: "primary", text: "Add & connect",
+    onclick: () => act(async () => {
+      const r = await api("/api/mcp/add", {
+        name: name.value.trim(), command: cmd.value.trim(),
+        args: args.value.split(/\s+/).filter(Boolean),
+        url: url.value.trim(),
+        env: parseEnvLines(envIn.value), headers: parseHeaderLines(headersIn.value),
+      });
+      [name, cmd, args, url, envIn, headersIn].forEach(el => el.value = ""); return r;
+    }, r => `Connected ${r.name}: ${r.tools} tools`) });
+  [name, cmd, args, url].forEach(el => entrable(el, () => addBtn.click()));
+  return h("div", { class: "card", id: "mcp-add" },
+    h("h3", { text: "Add an MCP server" }),
+    h("div", { class: "mcp-form" },
+      h("label", { text: "Name" }), name,
+      h("label", { text: "Command (local stdio)" }), cmd,
+      h("label", { text: "Args" }), args,
+      h("label", { text: "URL (remote Streamable HTTP)" }), url,
+      h("label", { text: "Environment variables" }), envIn,
+      h("label", { text: "HTTP headers" }), headersIn),
+    h("div", { class: "mcp-actions" }, addBtn),
+    h("div", { class: "small", text: "Local server: fill command + args. Remote server: fill the URL. Tokens go in the env or headers box. Pick a server from the registry below to autofill." }));
+}
+
+async function renderMcp() {
+  return withFocus(() => _renderMcpInner());
+}
+async function _renderMcpInner() {
+  const pane = $("#pane-mcp"); if (!pane || !S) return;
+  const scroll = pane.scrollTop;
+  pane.replaceChildren();
+
+  pane.append(h("div", { class: "card" },
+    h("h3", { text: "MCP servers" }),
+    h("div", { class: "small", text: "Model Context Protocol servers extend Omni with new tools. They appear to the model as mcp__<server>__<tool>. You can edit or delete any server below, and add new ones from the registry." })));
+
+  if (S.mcp_load_errors && S.mcp_load_errors.length) {
+    pane.append(h("div", { class: "note err", text: S.mcp_load_errors.join("\n") }));
+  }
+
+  if (S.mcp && S.mcp.length) {
+    for (const m of S.mcp) pane.append(mcpServerCard(m));
+  } else {
+    pane.append(h("div", { class: "card" }, h("div", { class: "small", text: "No servers configured yet." })));
+  }
+
+  pane.append(mcpAddCard());
+
+  const searchIn = h("input", { placeholder: "Search the registry (filesystem, github, sqlite, youtube…)", spellcheck: false });
+  const refreshBtn = h("button", { text: "↻ Refresh catalog", title: "Re-fetch the official MCP registry (cached for 1h)",
+    onclick: () => loadRegistry(true) });
+  const results = h("div", { class: "mcp-reg" });
+  const hint = h("div", { class: "small", style: "margin-top:6px" });
+
+  let cache = null;
+
+  function applyTemplate(row) {
+    const t = row.template;
+    if (!t || t.unsupported) {
+      hint.textContent = (t && t.reason) || "This registry entry has no usable template — fill it in manually.";
+      return;
+    }
+    const card = $("#mcp-add");
+    if (!card) return;
+    const [nameI, cmdI, argsI, urlI, envI, hdrI] = card.querySelectorAll(".mcp-form input, .mcp-form textarea");
+    const short = (row.name || "").split("/").pop().replace(/[^A-Za-z0-9_\-]/g, "_").slice(0, 32) || "mcp";
+    if (nameI) nameI.value = short;
+    if (t.transport === "http") {
+      if (urlI) urlI.value = t.url || "";
+      if (cmdI) cmdI.value = "";
+      if (argsI) argsI.value = "";
+      hint.textContent = "Autofilled remote endpoint for " + row.name + (t.note ? " (" + t.note + ")" : "") + ". Review, then click Add & connect.";
+    } else {
+      if (urlI) urlI.value = "";
+      if (cmdI) cmdI.value = t.command || "";
+      if (argsI) argsI.value = (t.args || []).join(" ");
+      if (envI) envI.value = dumpEnv(t.env || {});
+      hint.textContent = "Autofilled local command for " + row.name +
+        (row.env_required && row.env_required.length ? "  — fill the required env vars before connecting." : "") + " Review, then click Add & connect.";
+    }
+    if (hdrI) hdrI.value = "";
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function renderResults() {
+    const q = (searchIn.value || "").toLowerCase();
+    const rows = (cache || []).filter(r =>
+      !q || r.name.toLowerCase().includes(q) || r.title.toLowerCase().includes(q) ||
+      (r.description || "").toLowerCase().includes(q) ||
+      (r.categories || []).some(c => c.toLowerCase().includes(q)));
+    if (!rows.length) { results.replaceChildren(h("div", { class: "small", style: "padding:10px", text: "No matching servers." })); return; }
+    results.replaceChildren(...rows.slice(0, 150).map(r => {
+      const disabled = r.template && r.template.unsupported;
+      return h("div", { class: "mcp-row", title: r.description || r.name,
+        style: disabled ? "opacity:.55;cursor:not-allowed" : "",
+        onclick: disabled ? null : () => applyTemplate(r) },
+        h("div", { class: "body" },
+          h("div", { class: "t" }, r.title || r.name),
+          h("div", { class: "small", text: r.name }),
+          r.description ? h("div", { class: "d", text: r.description }) : null,
+          h("div", { class: "tags" },
+            r.installed ? badge("installed", "g") : null,
+            r.runtime ? badge(r.runtime, "i") : null,
+            ...(r.env_required || []).slice(0, 4).map(e => badge(e.name + " *", "w")),
+            ...(r.categories || []).slice(0, 4).map(c => badge(c)))));
+    }));
+  }
+
+  async function loadRegistry(force) {
+    results.replaceChildren(h("div", { class: "small", style: "padding:10px", text: "Loading registry…" }));
+    try {
+      const d = await api(`/api/mcp_registry?limit=400${force ? "&refresh=1" : ""}`);
+      cache = d.servers || [];
+      if (d.error) hint.textContent = "Registry unavailable: " + d.error + " — you can still add a server by hand above.";
+      renderResults();
+    } catch (e) {
+      results.replaceChildren(h("div", { class: "note err", text: e.message }));
+    }
+  }
+  searchIn.addEventListener("input", renderResults);
+  entrable(searchIn, () => results.querySelector(".mcp-row:not([style*='not-allowed'])")?.click());
+
+  pane.append(h("div", { class: "card" },
+    h("h3", { text: "Browse the official registry" }),
+    h("div", { class: "small", text: "Every server below is fetched live from registry.modelcontextprotocol.io. Required env vars are badged with *." }),
+    h("div", { class: "row" }, searchIn, refreshBtn),
+    results,
+    hint));
+
+  loadRegistry(false);
+  pane.scrollTop = scroll;
+}
+
+async function loadFiles() {
+  return withFocus(async () => {
+    const pane = $("#pane-files");
+    try {
+    const list = await api("/api/files");
+    pane.replaceChildren(
+      h("div", { class: "row" },
+        h("button", { text: "Refresh", onclick: loadFiles }),
+        h("button", { text: "Upload…", onclick: () => $("#fileIn").click() }),
+        h("span", { class: "small", text: list.length + " file(s) in the workspace" })),
+      h("div", { class: "files" }, ...list.map(f => {
+        const path = f.path.toLowerCase();
+        const inline = /\.(md|txt|json|xml|html|htm|css|js|ts|py|rs|go|c|cpp|h|java|sh|bash|zsh|yml|yaml|toml|ini|cfg|log|svg|png|jpg|jpeg|gif|webp|bmp|pdf)$/.test(path);
+        const href = "/api/file?path=" + encodeURIComponent(f.path) + (inline ? "&inline=1" : "");
+        return h("div", { class: "f" },
+          h("span", { title: f.path, text: f.path }),
+          h("span", { class: "small", text: f.size > 1048576 ? (f.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(f.size / 1024)) + " KB" }),
+          h("a", { href, target: inline ? "_blank" : undefined, rel: inline ? "noopener noreferrer" : undefined,
+                   text: inline ? "open" : "download" }));
+      })));
+    } catch (e) { pane.textContent = e.message; }
+  });
+}
+
+async function loadMemory() {
+  return withFocus(_loadMemoryInner);
+}
+async function _loadMemoryInner() {
+  const pane = $("#pane-memory");
+  if (!pane) return;
+  pane.replaceChildren(h("div", { class: "small", style: "padding:10px", text: "Loading memory…" }));
+  let d;
+  try { d = await api("/api/memory/list"); }
+  catch (e) { pane.textContent = e.message; return; }
+
+  const factsCard = h("div", { class: "card" },
+    h("h3", { text: "Known facts" }),
+    d.facts.length
+      ? h("div", { class: "files" }, ...d.facts.map(f =>
+          h("div", { class: "f" },
+            h("span", { text: f.key + ": " + f.value }),
+            h("button", { class: "danger", text: "✕", title: "Delete fact",
+              onclick: async () => {
+                if (!(await confirmDlg("Delete fact?", "Remove '" + f.key + "'?", "Delete"))) return;
+                try { await api("/api/memory/delete", { query: f.key, kind: "fact" }); loadMemory(); }
+                catch (e) { toast(e.message); }
+              } }))))
+      : h("div", { class: "small", text: "No facts stored yet." }));
+
+  const memCard = h("div", { class: "card" },
+    h("h3", { text: "Memories (" + d.memories.length + ")" }),
+    d.memories.length
+      ? h("div", { class: "files", style: "max-height:400px;overflow:auto" }, ...d.memories.map(m =>
+          h("div", { class: "f" },
+            h("span", { title: m.content, text: "[" + m.timestamp + "] " + m.content.slice(0, 120) }),
+            h("button", { class: "danger", text: "✕", title: "Delete memory",
+              onclick: async () => {
+                if (!(await confirmDlg("Delete memory?", "Remove this memory entry?", "Delete"))) return;
+                try { await api("/api/memory/delete", { query: m.content }); loadMemory(); }
+                catch (e) { toast(e.message); }
+              } }))))
+      : h("div", { class: "small", text: "No memories stored yet." }));
+
+  const dangerCard = h("div", { class: "card" },
+    h("h3", { text: "⚠ Danger zone" }),
+    h("div", { class: "small", text: "Wipes every memory and fact, and deletes the LanceDB vector store. This cannot be undone." }),
+    h("div", { class: "row", style: "margin-top:10px" },
+      h("button", { class: "danger", text: "Clear all memory",
+        onclick: async () => {
+          if (!(await confirmDlg("Clear ALL memory?",
+            "This deletes every saved memory, every fact, and the vector database. There is no undo.",
+            "Clear everything"))) return;
+          try { const r = await api("/api/memory/clear", { confirm: true }); toast(r.message || "Memory cleared"); loadMemory(); }
+          catch (e) { toast(e.message, 6000); }
+        } })));
+
+  pane.replaceChildren(
+    h("div", { class: "card" },
+      h("h3", { text: "Memory" }),
+      h("div", { class: "small", text: "Everything Omni remembers across sessions: structured facts and semantic memories." })),
+    factsCard, memCard, dangerCard);
+}
+
+
+/* ---------- Schedules ---------- */
+function fmtWhen(ts) {
+  if (!ts) return "never";
+  const d = ts - Date.now() / 1000;
+  const a = Math.abs(d), u = a < 90 ? [Math.round(a), "s"] : a < 5400 ? [Math.round(a / 60), "m"] : a < 172800 ? [Math.round(a / 3600), "h"] : [Math.round(a / 86400), "d"];
+  return d >= 0 ? `in ${u[0]}${u[1]}` : `${u[0]}${u[1]} ago`;
+}
+async function loadSchedules() {
+  const pane = $("#pane-schedules");
+  pane.replaceChildren(h("div", { class: "skel" }), h("div", { class: "skel", style: "width:70%" }));
+  let d;
+  try { d = await api("/api/schedules"); } catch (e) { pane.textContent = e.message; return; }
+  const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok); loadSchedules(); } catch (e) { toast(e.message, 5000); } };
+  const nm = h("input", { placeholder: "Name, e.g. morning standup" });
+  const pr = h("textarea", { class: "keysbox", style: "height:70px", placeholder: "What should Omni do? The job starts with no chat history, so be specific." });
+  const cr = h("input", { placeholder: "0 9 * * mon-fri   (minute hour day month weekday)", spellcheck: false, style: "font-family:var(--font-mono)" });
+  const presets = [["Every hour", "0 * * * *"], ["Daily 9:00", "0 9 * * *"], ["Weekdays 9:00", "0 9 * * mon-fri"], ["Mondays 8:00", "0 8 * * mon"]];
+  const jobs = (d.jobs || []).map(j => h("div", { class: "card" },
+    h("h4", {}, j.name, h("span", { class: "badge " + ((j.last_status || "ok").startsWith("error") ? "r" : "g"), text: j.last_status || "not run yet" })),
+    h("div", { class: "small", text: (j.cron ? "cron " + j.cron : j.once ? "one-off" : "every " + j.every + "s") + " · next " + fmtWhen(j.next_at) + " · ran " + (j.runs || 0) + "×" }),
+    h("div", { class: "small", style: "margin-top:6px;white-space:pre-wrap", text: (j.prompt || "").slice(0, 200) }),
+    j.last_output ? h("details", { style: "margin-top:8px" }, h("summary", { class: "small", style: "cursor:pointer", text: "Last result" }),
+      h("div", { style: "margin-top:6px;font-size:13px" }, md(j.last_output))) : null,
+    h("div", { class: "row" }, h("button", { class: "danger", text: "Cancel job", onclick: () => run(() => api("/api/schedules/cancel", { id: j.id }), "Job cancelled") }))));
+  pane.replaceChildren(
+    h("div", { class: "card" }, h("h3", { text: "New scheduled task" }), nm, pr,
+      h("div", { class: "row" }, ...presets.map(([l, c]) => h("button", { class: "ghost", text: l, onclick: () => { cr.value = c; } }))),
+      cr,
+      h("div", { class: "small", text: "Times are in this computer's time zone. Jobs run while Omni is running." }),
+      h("div", { class: "row" }, h("button", { class: "primary", text: "Schedule", onclick: () => run(() => api("/api/schedules/add", { name: nm.value || "job", prompt: pr.value, cron: cr.value }), "Scheduled") }))),
+    jobs.length ? h("div", {}, ...jobs) : h("div", { class: "small", text: "No scheduled tasks yet." }));
+}
+
+/* ---------- Insights: what Omni has learned ---------- */
+const EV_LABEL = { skill_created: "New skill", skill_improved: "Skill improved", memory: "Remembered", lesson: "Lesson", correction: "Correction" };
+async function loadInsights() {
+  const pane = $("#pane-insights");
+  pane.replaceChildren(h("div", { class: "skel" }), h("div", { class: "skel", style: "width:60%" }));
+  let d;
+  try { d = await api("/api/insights"); } catch (e) { pane.textContent = e.message; return; }
+  const t = d.usage.totals || {};
+  const days = (d.usage.days || []).slice(-14);
+  const peak = Math.max(1, ...days.map(x => x.req || 0));
+  const reflectBox = h("input", { type: "checkbox", checked: d.reflect, onchange: async (e) => {
+    try { await api("/api/insights/reflect", { on: e.target.checked }); toast(e.target.checked ? "Learning is on" : "Learning is off"); } catch (x) { toast(x.message); } } });
+  pane.replaceChildren(
+    h("div", { class: "stat-grid" },
+      h("div", { class: "stat" }, h("b", { text: d.skills_total }), h("span", { text: "skills (" + d.skills_auto + " learned by Omni)" })),
+      h("div", { class: "stat" }, h("b", { text: d.facts }), h("span", { text: "facts about you" })),
+      h("div", { class: "stat" }, h("b", { text: d.notes }), h("span", { text: "memory notes" })),
+      h("div", { class: "stat" }, h("b", { text: (t.req || 0) }), h("span", { text: "model calls (" + (t.fail || 0) + " failed)" }))),
+    h("div", { class: "card" },
+      h("h4", { text: "Learning loop" }),
+      h("label", { class: "small", style: "display:flex;gap:8px;align-items:center;cursor:pointer" }, reflectBox,
+        "After hard tasks, reflect and keep what is worth keeping (skills, preferences, lessons)."),
+      h("div", { class: "bars", title: "Model calls per day" }, ...days.map(x => h("i", { style: "height:" + Math.max(4, Math.round((x.req || 0) / peak * 100)) + "%", title: x.day + ": " + (x.req || 0) })))),
+    h("div", { class: "card" }, h("h4", { text: "Recent learning" }),
+      d.events.length ? h("ul", { class: "feed" }, ...d.events.map(e => h("li", {},
+        h("span", { class: "when", text: fmtWhen(e.t) }),
+        h("span", {}, h("b", { text: (EV_LABEL[e.kind] || e.kind) + ": " }), e.text))))
+        : h("div", { class: "small", text: "Nothing yet. After a multi-step task Omni reviews what happened and saves reusable skills and lessons here." })),
+    h("div", { class: "card" }, h("h4", { text: "Skills" }),
+      d.skills.length ? h("ul", { class: "feed" }, ...d.skills.map(k => h("li", {},
+        h("span", { class: "when", text: "×" + k.uses }),
+        h("span", { style: "flex:1;min-width:0" }, h("b", { text: k.name }), " ", h("span", { class: "badge " + (k.source === "auto" ? "i" : ""), text: k.source }),
+          h("div", { class: "small", text: k.description }))))) 
+        : h("div", { class: "small", text: "No skills yet. Ask Omni to save one, or let it learn from your tasks." })));
+}
+
+/* ---------- Command palette (Ctrl/Cmd+K) ---------- */
+const pal = { items: [], sel: 0 };
+function paletteCommands() {
+  const A = (label, hint, fn) => ({ label, hint, fn });
+  const cmds = [
+    A("New chat", "start fresh", () => newChat()),
+    A("Keys & models", "providers, keys, model choice", () => openRight("keys")),
+    A("Gateway", "OpenAI/Anthropic-compatible proxy", () => openRight("gateway")),
+    A("Insights", "what Omni has learned", () => openRight("insights")),
+    A("Skills", "saved procedures", () => openRight("skills")),
+    A("Memory", "facts and notes", () => openRight("memory")),
+    A("Schedules", "recurring tasks", () => openRight("schedules")),
+    A("Files", "workspace files", () => openRight("files")),
+    A("MCP servers", "connect tools", () => openRight("mcp")),
+    A("Diagnostics", "backend logs", () => openDiagnostics()),
+    A("Toggle strict mode", "verify factual claims", () => $("#strictBox").click()),
+    A("Toggle auto-approve", "run tools without asking", () => $("#autoBox").click()),
+    A("Toggle sidebar", "", () => $("#app").classList.contains("leftcollapsed") ? $("#expand-left").click() : $("#left-toggle").click()),
+    A("Scroll to latest", "", () => scrollToBottom()),
+  ];
+  for (const sEl of document.querySelectorAll("#sessions .sess")) {
+    const nm = sEl.querySelector(".nm");
+    if (nm) cmds.push(A("Chat: " + nm.textContent, "open", () => sEl.click()));
+  }
+  return cmds;
+}
+function paletteRender() {
+  const q = $("#palIn").value.trim().toLowerCase();
+  const all = paletteCommands();
+  pal.items = q ? all.filter(c => (c.label + " " + c.hint).toLowerCase().includes(q)) : all.slice(0, 14);
+  pal.sel = Math.min(pal.sel, Math.max(0, pal.items.length - 1));
+  const ul = $("#palList");
+  ul.replaceChildren(...(pal.items.length ? pal.items.map((c, i) => {
+    const li = h("li", { class: i === pal.sel ? "on" : "", role: "option", onclick: () => paletteRun(i) },
+      h("span", { class: "grow", text: c.label }), c.hint ? h("small", { text: c.hint }) : null);
+    return li;
+  }) : [h("div", { class: "none", text: "No matching command." })]));
+}
+function paletteRun(i) {
+  const c = pal.items[i]; if (!c) return;
+  paletteClose(); setTimeout(c.fn, 0);
+}
+function paletteOpen() { $("#palette").classList.add("on"); $("#palIn").value = ""; pal.sel = 0; paletteRender(); $("#palIn").focus(); setTimeout(() => $("#palIn").focus(), 60); }
+function paletteClose() { $("#palette").classList.remove("on"); }
+$("#palIn").addEventListener("input", () => { pal.sel = 0; paletteRender(); });
+$("#palIn").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown") { pal.sel = Math.min(pal.items.length - 1, pal.sel + 1); paletteRender(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { pal.sel = Math.max(0, pal.sel - 1); paletteRender(); e.preventDefault(); }
+  else if (e.key === "Enter") { paletteRun(pal.sel); e.preventDefault(); }
+  else if (e.key === "Escape") { paletteClose(); }
+});
+$("#palette").addEventListener("mousedown", (e) => { if (e.target === $("#palette")) paletteClose(); });
+$("#cmdBtn").onclick = paletteOpen;
+
+document.addEventListener("keydown", (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); $("#palette").classList.contains("on") ? paletteClose() : paletteOpen(); return; }
+  if (e.key === "Escape" && $("#palette").classList.contains("on")) { paletteClose(); return; }
+  if ($("#palette").classList.contains("on")) {
+    // keep arrow/enter working even if focus drifted away from the input
+    if (document.activeElement !== $("#palIn")) { $("#palIn").focus(); }
+    return;
+  }
+  const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "");
+  if (e.key === "/" && !typing && !mod) { e.preventDefault(); $("#inp").focus(); return; }
+  if (e.key === "Escape" && !typing) {
+    const app = $("#app");
+    if (app.classList.contains("leftopen")) app.classList.remove("leftopen");
+    else if (app.classList.contains("rightopen")) app.classList.remove("rightopen");
+  }
+});
+
+/* ---------- Mobile drawer ---------- */
+$("#menuBtn").onclick = () => $("#app").classList.toggle("leftopen");
+$("#backdrop").onclick = () => $("#app").classList.remove("leftopen", "rightopen");
+$("#sideInsights").onclick = () => { $("#app").classList.remove("leftopen"); openRight("insights"); };
+function updateSideStatus() {
+  const el = $("#sideStatus"); if (!el || !S) return;
+  const pools = S.pools || [];
+  const ready = pools.reduce((n, p) => n + (p.counts ? p.counts.ready : (p.keys || []).length), 0);
+  const total = pools.reduce((n, p) => n + (p.keys || []).length, 0);
+  el.textContent = total ? `${ready}/${total} keys ready` : "no keys yet";
+  el.style.color = total && !ready ? "var(--bad)" : "";
+}
+
+/* ---------- Gateway (OmniRoute-style proxy) + usage ---------- */
+async function loadGateway() {
+  const pane = $("#pane-gateway");
+  if (!pane) return;
+  let g, u;
+  try { [g, u] = await Promise.all([api("/api/gateway"), api("/api/usage")]); }
+  catch (e) { pane.textContent = e.message; return; }
+  const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok); loadGateway(); } catch (e) { toast(e.message, 5000); } };
+  const kids = [];
+  const base = g.url;
+  const copy = (t) => { try { navigator.clipboard.writeText(t); toast("Copied"); } catch (_) { toast(t, 6000); } };
+  kids.push(h("div", { class: "card" },
+    h("h4", { text: g.running ? "Gateway is running" : "Gateway is stopped" }),
+    h("div", { class: "small", text: "Point any OpenAI- or Anthropic-compatible tool (Cursor, Claude Code, Cline, SDKs) here. Omni rotates keys and fails over for you." }),
+    h("div", { class: "row", style: "margin-top:8px" },
+      h("code", { text: base }),
+      h("button", { text: "Copy", onclick: () => copy(base) })),
+    h("div", { class: "small", style: "margin-top:6px", text: "Model name: auto  ·  pool  ·  pool/model  ·  or a combo below. Anthropic clients: base URL " + base.replace(/\/v1$/, "") + " (endpoint /v1/messages)." })));
+  const t = u.totals || {};
+  kids.push(h("div", { class: "card" },
+    h("h4", { text: "Usage" }),
+    h("div", { class: "small", text: `${t.req || 0} requests · ${t.ok || 0} ok · ${t.fail || 0} failed · ${(t.prompt_tokens || 0) + (t.completion_tokens || 0)} tokens` }),
+    ...(u.rows || []).slice(0, 12).map(r => h("div", { class: "small", style: "margin-top:4px",
+      text: `${r.pool}/${r.model}: ${r.req} req, ${r.fail || 0} fail, ${r.avg_ms || 0} ms` })),
+    h("div", { class: "row", style: "margin-top:8px" },
+      h("button", { text: "Reset", onclick: () => run(() => api("/api/usage/reset", {}), "Usage reset") }))));
+  const poolList = (g.pools || []).map(p => `${p.pool}/${p.model}`).join(", ") || "(add keys first)";
+  const cn = h("input", { placeholder: "combo name, e.g. coding", spellcheck: false });
+  const ct = h("input", { placeholder: "targets: pool/model, pool/model …", spellcheck: false });
+  const cs = h("select", {}, ...(g.strategies || []).map(x => h("option", { value: x, text: x })));
+  kids.push(h("div", { class: "card" },
+    h("h4", { text: "Combos" }),
+    h("div", { class: "small", text: "Ordered fallbacks under one model name. Available: " + poolList }),
+    ...Object.entries(g.combos || {}).map(([n, c]) => h("div", { class: "row", style: "margin-top:6px" },
+      h("code", { text: n }), h("span", { class: "small", text: `${c.strategy}: ${c.targets.join(" → ")}` }),
+      h("button", { class: "danger", text: "✕", onclick: () => run(() => api("/api/gateway/combo_delete", { name: n }), "Removed") }))),
+    h("div", { class: "row", style: "margin-top:8px" }, cn, ct, cs,
+      h("button", { class: "primary", text: "Add", onclick: () => run(() => api("/api/gateway/combo", { name: cn.value, targets: ct.value, strategy: cs.value }), "Combo saved") }))));
+  const kn = h("input", { placeholder: "key name, e.g. cursor", spellcheck: false });
+  kids.push(h("div", { class: "card" },
+    h("h4", { text: "Gateway API keys" }),
+    h("div", { class: "small", text: g.keys.length ? "Requests must carry one of these keys." : "No keys: anyone on this computer can use the gateway. Create one to require authentication." }),
+    ...g.keys.map(k => h("div", { class: "row", style: "margin-top:6px" },
+      h("code", { text: k.prefix + "…" }), h("span", { class: "small", text: k.name }),
+      h("button", { class: "danger", text: "Revoke", onclick: () => run(() => api("/api/gateway/key_delete", { id: k.id }), "Revoked") }))),
+    h("div", { class: "row", style: "margin-top:8px" }, kn,
+      h("button", { class: "primary", text: "Create key", onclick: async () => {
+        try { const r = await api("/api/gateway/key_create", { name: kn.value || "key" });
+          window.prompt("Copy this key now - it is not shown again:", r.key); loadGateway();
+        } catch (e) { toast(e.message, 5000); } } }))));
+  pane.replaceChildren(...kids);
+}
+
+async function loadSkills() {
+  return withFocus(_loadSkillsInner);
+}
+async function _loadSkillsInner() {
+  const pane = $("#pane-skills");
+  if (!pane) return;
+  pane.replaceChildren(h("div", { class: "small", style: "padding:10px", text: "Loading skills…" }));
+  let d;
+  try { d = await api("/api/skills"); }
+  catch (e) { pane.textContent = e.message; return; }
+
+  const nameIn = h("input", { placeholder: "skill_name (letters, digits, _, ., -)", spellcheck: false });
+  const titleIn = h("input", { placeholder: "Title (optional, defaults to name)", spellcheck: false });
+  const bodyIn = h("textarea", { class: "keysbox", spellcheck: false,
+    placeholder: "Imperative steps the model should follow. E.g.\n1. Read main.py and utils.py\n2. Run pytest\n3. Write REVIEW.md with file:line refs",
+    style: "min-height:120px" });
+  const createBtn = h("button", { class: "primary", text: "Save skill",
+    onclick: () => act(async () => {
+      const r = await api("/api/skills/save", {
+        name: nameIn.value.trim(), title: titleIn.value.trim(), body: bodyIn.value
+      });
+      nameIn.value = ""; titleIn.value = ""; bodyIn.value = "";
+      return r;
+    }, r => r.created ? `Created ${r.name}` : `Updated ${r.name}`) });
+  const newCard = h("div", { class: "card card-hero" },
+    h("h3", { text: "Save a new skill" }),
+    h("div", { class: "small", text: "A skill is a reusable recipe the model can load before improvising. Saved as data/skills/<name>.md." }),
+    h("div", { class: "row" }, nameIn, titleIn),
+    bodyIn,
+    h("div", { class: "row" }, createBtn));
+
+  const listCard = h("div", { class: "card" },
+    h("h3", { text: "Skills (" + d.skills.length + ")" }),
+    d.skills.length
+      ? h("div", { class: "files" }, ...d.skills.map(s =>
+          h("div", { class: "f" },
+            h("span", { title: s.title, text: s.name + " — " + s.title }),
+            h("span", { class: "small", text: s.summary || "" }),
+            h("a", {
+              href: "/api/skills/read?name=" + encodeURIComponent(s.name),
+              target: "_blank", rel: "noopener noreferrer", text: "view"
+            }),
+            h("button", { class: "danger", text: "✕", title: "Delete skill",
+              onclick: async () => {
+                if (!(await confirmDlg("Delete skill?", "Remove '" + s.name + "' permanently?", "Delete"))) return;
+                try { await api("/api/skills/delete", { name: s.name }); loadSkills(); }
+                catch (e) { toast(e.message); }
+              } }))))
+      : h("div", { class: "small", text: "No skills yet. Create one above — the model will see it next turn." }));
+
+  pane.replaceChildren(newCard, listCard);
+}
+
+function uploadOne(file) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload?name=" + encodeURIComponent(file.name));
+    xhr.setRequestHeader("X-Omni", "1");
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable && file.size > 2 * 1024 * 1024) {
+        toast(`Uploading ${file.name}: ${Math.round(100 * e.loaded / e.total)}%`, 700);
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status === 200) { try { resolve(JSON.parse(xhr.responseText)); } catch (_) { reject(new Error("bad response")); } }
+      else { let msg = `HTTP ${xhr.status}`; try { msg = JSON.parse(xhr.responseText).error || msg; } catch (_) {} reject(new Error(msg)); }
+    };
+    xhr.onerror = () => reject(new Error("network error"));
+    xhr.send(file);
+  });
+}
+
+async function upload(files) {
+  for (const f of files) {
+    try {
+      const d = await uploadOne(f);
+      const cur = $("#inp").value;
+      $("#inp").value = cur + (cur && !cur.endsWith(" ") ? " " : "") + `[file in workspace: ${d.path}] `;
+      autoGrow(); toast("Uploaded " + d.path);
+    } catch (e) { toast("Upload failed: " + e.message, 5000); }
+  }
+  loadFiles();
+}
+
+/* ---------------------------------------------------------------
+   Local-file paste / drop: EXTRACT THE PATH, DO NOT UPLOAD.
+
+   Why this is implemented the way it is:
+   * Browsers cannot read the real on-disk path from a <input type=file>
+     or from a drag-and-drop File object (security sandbox). The `.value`
+     is a fake "C:\\fakepath\\name.ext".
+   * A paste of a *file* (rather than its text) can arrive three ways:
+       (a) as `text/uri-list` with one or more `file:///…` URLs
+           (macOS Finder "Copy", some Linux file managers),
+       (b) as `text/plain` containing an absolute path
+           (a path the user typed / copied from a terminal),
+       (c) as a real File object (Windows Explorer "Copy", any browser
+           that supports `ClipboardEvent.clipboardData.files`).
+     For (c) we deliberately DO NOT upload. We surface the filename and
+     tell the user to paste the path (or drag-and-drop the file onto the
+     workspace picker). This keeps the feature honest and matches the
+     user's request: "its path will be extracted into the chat".
+   * A drop of real files (not a path string, not a file:// URL) is
+     handled the same way: we do not upload either. The previous
+     upload-on-drop behaviour was moved behind the 📎 button so that
+     "drop" and "upload" are distinct, intentional actions.
+   --------------------------------------------------------------- */
+
+const LARGE_PASTE_CHARS = 20000;
+
+/* Regex for a bare absolute filesystem path, both OS families.
+   Matches the string if it is *only* a path (surrounded by whitespace,
+   quotes, or string boundaries). */
+const _ABS_PATH_RX = new RegExp(
+  "^(?:" +
+    "file://(?:/[A-Za-z]:)?/[^\\s\"'<>]+" +          // file:///Users/… or file:///C:/…
+    "|[A-Za-z]:\\\\[^\\s\"'<>]+" +                     // C:\Users\…
+    "|/[^\\s\"'<>]+" +                                 // /Users/… or /home/…
+  ")$"
+);
+
+function _looksLikeAbsPath(s) {
+  if (!s) return false;
+  const t = s.trim().replace(/^["']|["']$/g, "");
+  if (t.length < 3 || t.length > 4096) return false;
+  return _ABS_PATH_RX.test(t);
+}
+
+/* Decode a file:// URL to a native path. Returns null on non-file URLs. */
+function _fileUrlToPath(u) {
+  try {
+    const url = new URL(u);
+    if (url.protocol !== "file:") return null;
+    let p = decodeURIComponent(url.pathname);
+    // Windows file URLs look like /C:/Users/… — strip the leading slash.
+    if (/^\/[A-Za-z]:\//.test(p)) p = p.slice(1);
+    // macOS / Linux: /Users/… is already correct.
+    return p;
+  } catch (_) {
+    return null;
+  }
+}
+
+/* Normalize a user-pasted path so the model sees a stable form. */
+function _normalizePath(raw) {
+  let p = raw.trim().replace(/^["']|["']$/g, "");
+  if (p.startsWith("file://")) {
+    const dec = _fileUrlToPath(p);
+    if (dec) p = dec;
+  }
+  // Collapse trailing separators except for a bare drive root.
+  if (!/^[A-Za-z]:\\$/.test(p) && p.length > 1 && /[\\/]$/.test(p)) {
+    p = p.replace(/[\\/]+$/, "");
+  }
+  return p;
+}
+
+/* Insert text at the caret, keeping undo-friendly behavior. */
+function _insertAtCaret(inp, text) {
+  const start = inp.selectionStart ?? inp.value.length;
+  const end = inp.selectionEnd ?? inp.value.length;
+  const before = inp.value.slice(0, start);
+  const after = inp.value.slice(end);
+  const sep = before && !/\s$/.test(before) ? " " : "";
+  inp.value = before + sep + text + after;
+  const newPos = (before + sep + text).length;
+  inp.setSelectionRange(newPos, newPos);
+  autoGrow();
+}
+
+/* Append one or more "local file" references to the composer. */
+function _insertLocalFiles(paths) {
+  const inp = $("#inp");
+  if (!inp) return;
+  const tokens = paths
+    .map(_normalizePath)
+    .filter(Boolean)
+    .map(p => `[local file: ${p}]`);
+  if (!tokens.length) return;
+  _insertAtCaret(inp, tokens.join(" ") + " ");
+  inp.focus({ preventScroll: true });
+  toast(
+    tokens.length === 1
+      ? `Added local file reference: ${paths[0]}`
+      : `Added ${tokens.length} local file references`,
+    3500
+  );
+}
+
+/* Tell the user (once) that the browser can't see the real path. */
+let _warnedBrowserPath = false;
+function _warnBrowserHidesPath(name) {
+  if (_warnedBrowserPath) return;
+  _warnedBrowserPath = true;
+  toast(
+    `The browser hides the real path for "${name}". ` +
+    `Paste the path (C:\\… or /Users/…) instead, or use the workspace picker.`,
+    8000
+  );
+}
+
+/* ---- PASTE ---- */
+$("#inp").addEventListener("paste", async e => {
+  const cd = e.clipboardData || window.clipboardData;
+  if (!cd) return;
+
+  // 1. macOS / Linux "Copy file" → file:// URLs in text/uri-list.
+  const uriList = cd.getData("text/uri-list") || "";
+  const fileUrls = uriList
+    .split(/\r?\n/)
+    .map(s => s.trim())
+    .filter(s => /^file:\/\//i.test(s));
+  if (fileUrls.length) {
+    e.preventDefault();
+    const paths = fileUrls.map(_fileUrlToPath).filter(Boolean);
+    if (paths.length) return _insertLocalFiles(paths);
+  }
+
+  // 2. `text/plain` that is exactly an absolute path (one line).
+  const plain = cd.getData("text/plain") || "";
+  if (plain && !/\n/.test(plain.trim()) && _looksLikeAbsPath(plain)) {
+    e.preventDefault();
+    return _insertLocalFiles([plain]);
+  }
+
+  // 3. A real File object on the clipboard (Windows Explorer "Copy").
+  //    We deliberately do NOT upload. We surface the filename and let
+  //    the user decide: paste the path, or click 📎 to upload.
+  const files = cd.files ? Array.from(cd.files) : [];
+  if (files.length) {
+    e.preventDefault();
+    _warnBrowserHidesPath(files[0].name);
+    return;
+  }
+
+  // 4. Existing behaviour: a *large text* paste is offered as an upload.
+  const txt = plain;
+  if (!txt || txt.length < LARGE_PASTE_CHARS) return;
+  e.preventDefault();
+  const name = `pasted-${Date.now()}.txt`;
+  toast(`Large paste (${Math.round(txt.length / 1024)} KB) — attaching as ${name}…`, 4000);
+  try {
+    const file = new File([new Blob([txt], { type: "text/plain" })], name, { type: "text/plain" });
+    const d = await uploadOne(file);
+    const inp = $("#inp");
+    inp.value = (inp.value ? inp.value + " " : "") + `[pasted text attached as ${d.path}] `;
+    inp.focus(); autoGrow(); toast(`Attached ${d.path} (${Math.round(d.size / 1024)} KB)`); loadFiles();
+  } catch (err) { toast("Attach failed: " + err.message, 5000); }
+});
+
+/* ---- DRAG-AND-DROP ---- */
+$("#inp").addEventListener("dragover", e => e.preventDefault());
+$("#inp").addEventListener("drop", async e => {
+  const dt = e.dataTransfer;
+  if (!dt) return;
+
+  // 1. file:// URLs in the drop payload → insert paths.
+  const uriList = dt.getData("text/uri-list") || "";
+  const fileUrls = uriList
+    .split(/\r?\n/)
+    .map(s => s.trim())
+    .filter(s => /^file:\/\//i.test(s));
+  if (fileUrls.length) {
+    e.preventDefault();
+    const paths = fileUrls.map(_fileUrlToPath).filter(Boolean);
+    if (paths.length) return _insertLocalFiles(paths);
+  }
+
+  // 2. A bare absolute path in text/plain.
+  const txt = dt.getData("text") || "";
+  if (txt && !/\n/.test(txt.trim()) && _looksLikeAbsPath(txt)) {
+    e.preventDefault();
+    return _insertLocalFiles([txt]);
+  }
+
+  // 3. Real files dropped from the OS. Browsers don't expose the
+  //    absolute path. Tell the user; do not silently upload.
+  if (dt.files && dt.files.length) {
+    e.preventDefault();
+    _warnBrowserHidesPath(dt.files[0].name);
+    return;
+  }
+
+  // 4. Existing behaviour: a large plain-text drop becomes an upload.
+  if (txt.length >= LARGE_PASTE_CHARS) {
+    e.preventDefault();
+    const name = `dropped-${Date.now()}.txt`;
+    try {
+      const file = new File([txt], name, { type: "text/plain" });
+      const d = await uploadOne(file);
+      const inp = $("#inp");
+      inp.value += (inp.value ? " " : "") + `[dropped text attached as ${d.path}] `;
+      autoGrow(); loadFiles(); toast(`Attached ${d.path} (${Math.round(d.size / 1024)} KB)`);
+    } catch (err) { toast("Attach failed: " + err.message, 5000); }
+  }
+});
+
+let browseKeyHandler = null;
+function openBrowser(startPath, cb) {
+  document.getElementById("browse")?.remove();
+  const overlay = h("div", { id: "browse",
+    style: "position:fixed;inset:0;background:rgba(2,6,23,.55);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:40;padding:16px" });
+  const crumbs = h("div", { class: "crumbs" });
+  const recent = h("div", { class: "recent" });
+  const listing = h("div", { class: "listing", tabindex: "0" });
+  const filterIn = h("input", { placeholder: "Filter…", style: "flex:1" });
+  const deepBox = h("input", { type: "checkbox" });
+  const hiddenBox = h("input", { type: "checkbox" });
+  hiddenBox.checked = store.get("omni_ws_hidden") === "1";
+  hiddenBox.addEventListener("change", () => { store.set("omni_ws_hidden", hiddenBox.checked ? "1" : "0"); go(curPath); });
+  const drivesBox = h("div", { class: "row" });
+  let allEntries = [], curPath = "", selIndex = -1;
+  const history = [];
+
+  const pathIn = h("input", { spellcheck: false, style: "flex:2;font-family:var(--font-mono);font-size:12.5px", "aria-label": "Current path" });
+  pathIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(pathIn.value.trim() || curPath); } });
+
+  function renderEntries() {
+    const f = filterIn.value.toLowerCase();
+    const filtered = f && !deepBox.checked ? allEntries.filter(en => en.name.toLowerCase().includes(f)) : allEntries;
+    listing.replaceChildren(...filtered.slice(0, 500).map((en, i) => {
+      const row = h("div", { class: "f", title: en.path, tabindex: "0", "data-idx": i },
+        h("span", { text: en.dir ? "📁" : "📄" }),
+        h("span", { class: "nm", text: en.name }),
+        en.dir ? null : h("span", { class: "small", text: Math.max(1, Math.round(en.size / 1024)) + " KB" }));
+      row.addEventListener("click", () => {
+        listing.querySelectorAll(".f.sel").forEach(x => x.classList.remove("sel"));
+        row.classList.add("sel"); selIndex = i;
+      });
+      row.addEventListener("dblclick", () => { if (en.dir) go(en.path); });
+      row.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (en.dir) go(en.path); } });
+      return row;
+    }));
+    selIndex = -1;
+  }
+  listing.addEventListener("keydown", e => {
+    const rows = [...listing.querySelectorAll(".f")]; if (!rows.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); selIndex = Math.min(rows.length - 1, selIndex + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); selIndex = Math.max(0, selIndex - 1); }
+    else if (e.key === "Enter" && selIndex >= 0) { e.preventDefault(); rows[selIndex].dispatchEvent(new MouseEvent("dblclick")); return; }
+    else return;
+    rows.forEach((r, i) => r.classList.toggle("sel", i === selIndex));
+    rows[selIndex].scrollIntoView({ block: "nearest" });
+  });
+  filterIn.addEventListener("input", () => { if (!deepBox.checked) renderEntries(); });
+  deepBox.addEventListener("change", () => { if (deepBox.checked) go(curPath, true); });
+
+  function setCrumbs(p) {
+    crumbs.replaceChildren();
+    const isWin = /^[A-Za-z]:[\\/]/.test(p);
+    const parts = p.split(/[\\/]/).filter(Boolean);
+    let acc = isWin ? "" : "/";
+    crumbs.append(h("button", { class: "ghost", text: "🏠", title: "Home", "aria-label": "Home",
+      onclick: () => go((S && S.home) || "") }));
+    parts.forEach((part, i) => {
+      if (i === 0 && isWin) acc = part + "\\";
+      else if (isWin) acc = acc.replace(/\\?$/, "\\") + part;
+      else acc = acc.replace(/\/?$/, "/") + part;
+      const target = acc, isLast = i === parts.length - 1;
+      crumbs.append(h("span", { text: isWin ? "\\" : "/" }));
+      crumbs.append(h("button", { class: "ghost crumb" + (isLast ? " cur" : ""), text: part, title: target, onclick: () => go(target) }));
+    });
+  }
+  function renderRecent() {
+    let rec = []; try { rec = JSON.parse(store.get("omni_recent_ws") || "[]"); } catch (_) { rec = []; }
+    recent.replaceChildren(
+      rec.length ? h("span", { class: "small", text: "Recent:" }) : null,
+      ...rec.slice(0, 6).map(r => h("button", { class: "ghost", title: r, text: r.split(/[\\/]/).filter(Boolean).pop() || r, onclick: () => go(r) })),
+      rec.length ? h("button", { class: "ghost small", text: "clear", onclick: () => { store.set("omni_recent_ws", "[]"); renderRecent(); } }) : null);
+  }
+  function pushRecent(p) {
+    let rec = []; try { rec = JSON.parse(store.get("omni_recent_ws") || "[]"); } catch (_) { rec = []; }
+    rec = [p, ...rec.filter(x => x !== p)].slice(0, 10);
+    store.set("omni_recent_ws", JSON.stringify(rec)); renderRecent();
+  }
+  async function go(p, deep = false) {
+    if (curPath && curPath !== p) history.push(curPath);
+    const q = new URLSearchParams({ path: p || "" });
+    if (deep && filterIn.value.trim()) q.set("search", filterIn.value.trim());
+    if (hiddenBox.checked) q.set("hidden", "1");
+    try {
+      const d = await api("/api/browse?" + q);
+      curPath = d.path; pathIn.value = d.path; setCrumbs(d.path);
+      allEntries = d.entries; renderEntries();
+      if (d.timed_out) toast("Search timed out; showing partial results. Refine the query to narrow it.", 5000);
+      drivesBox.replaceChildren(...(d.drives || []).map(dr => h("button", { text: dr, onclick: () => go(dr) })));
+    } catch (e) { toast(e.message); }
+  }
+  const backBtn = h("button", { text: "←", title: "Back", "aria-label": "Back", onclick: () => { if (history.length) go(history.pop()); } });
+  const upBtn = h("button", { text: "⬆ Up", title: "Parent folder",
+    onclick: () => { const p = (curPath || "").replace(/[\\/]+$/, ""); const isWin = /^[A-Za-z]:$/.test(p);
+      const up = isWin ? p + "\\" : (p.replace(/[\\/][^\\/]*$/, "") || (osWinPath() ? "C:\\" : "/")); go(up); } });
+  const browseBtn = h("button", { text: "📂 Browse…", title: "Open the OS folder picker on the server's machine (the browser can't return a path string itself)",
+    onclick: async () => {
+      toast("Opening the folder picker on the server's desktop…", 4000);
+      try {
+        const r = await api("/api/workspace/pick", {});
+        if (r.cancelled) return;
+        pushRecent(r.workspace);
+        try { S = await api("/api/state"); } catch (_) {}
+        $("#wsChip").replaceChildren("workspace: ", h("b", { text: r.workspace }));
+        toast("Workspace changed to " + r.workspace);
+        overlay.remove(); cleanupKeyHandler(); await refreshKeys(true);
+      } catch (e) { toast(e.message, 6000); }
+    } });
+  const newFolderBtn = h("button", { text: "+ Folder", title: "Create a new folder in the current directory",
+    onclick: async () => {
+      if (!curPath) return toast("Still loading the folder — try again in a moment");
+      const name = await promptDlg("New folder", "Name of the new folder in " + curPath + ":", "new-folder");
+      if (name === null) return;
+      const nv = name.trim();
+      if (!nv) return;
+      try {
+        await api("/api/workspace/mkdir", { parent: curPath, name: nv });
+        toast("Created " + nv);
+        go(curPath);
+      } catch (e) { toast(e.message, 6000); }
+    } });
+  const useBtn = h("button", { class: "primary", text: "Use this folder",
+    onclick: async () => {
+      if (!curPath) return toast("Still loading the folder — try again in a moment");
+      const ok = await confirmDlg("Change workspace?",
+        `Make "${curPath}" the workspace?\n\nFiles under this folder will be treated as "inside" and won't prompt for approval when the agent writes to them.`,
+        "Use this folder");
+      if (!ok) return;
+      try { if (cb) await cb(curPath); pushRecent(curPath); overlay.remove(); cleanupKeyHandler(); }
+      catch (e) { toast(e.message, 6000); }
+    } });
+  const pathBar = h("div", { class: "row" }, backBtn, upBtn, pathIn, newFolderBtn, browseBtn, useBtn);
+  const dlg = h("div", { class: "dlg" },
+    h("h3", { style: "margin:0 0 12px !important;font-size:16px", text: "Choose workspace" }),
+    recent, pathBar,
+    h("div", { class: "row", style: "margin-top:6px" }, crumbs),
+    h("div", { class: "row", style: "margin-top:6px" }, filterIn,
+      h("label", { class: "tog" }, deepBox, " deep search"),
+      h("label", { class: "tog" }, hiddenBox, " hidden")),
+    drivesBox, listing,
+    h("div", { class: "row", style: "justify-content:flex-end;margin-top:12px" },
+      h("button", { text: "Cancel", onclick: () => { overlay.remove(); cleanupKeyHandler(); } })));
+  overlay.append(dlg);
+  overlay.onclick = e => { if (e.target === overlay) { overlay.remove(); cleanupKeyHandler(); } };
+  document.body.append(overlay);
+  renderRecent(); go(startPath || (S && S.workspace) || "");
+  browseKeyHandler = e => { if (e.key === "Escape") { overlay.remove(); cleanupKeyHandler(); } };
+  document.addEventListener("keydown", browseKeyHandler);
+  function cleanupKeyHandler() { if (browseKeyHandler) { document.removeEventListener("keydown", browseKeyHandler); browseKeyHandler = null; } }
+}
+function osWinPath() { return /^[A-Za-z]:[\\/]/.test((S && S.workspace) || ""); }
+
+async function copyText(t) {
+  try {
+    await navigator.clipboard.writeText(t);
+    toast("Copied to clipboard");
+  } catch (_) {
+    toast("Copy failed — select the text and press Ctrl+C");
+  }
+}
+async function retryMsg(e, ev) {
+  e.stopPropagation(); if (busy) return toast("Agent is busy");
+  try { const r = await api("/api/chat/retry", { session: sid }); cursor = r.cursor; setBusy(true, false); poll(); }
+  catch (e) { toast(e.message); }
+}
+async function editMsg(e, ev) {
+  e.stopPropagation(); if (busy) return toast("Agent is busy");
+  const newText = await promptDlg("Edit message", "Edit your message:", ev.text);
+  if (newText === null || newText.trim() === ev.text) return;
+  try { const r = await api("/api/chat/edit", { session: sid, index: ev.idx, text: newText.trim() }); cursor = r.cursor; setBusy(true, false); poll(); }
+  catch (e) { toast(e.message); }
+}
+async function deleteMsg(e, ev) {
+  e.stopPropagation();
+  if (!(await confirmDlg("Delete message?", "This message will be removed from the chat history.", "Delete"))) return;
+  try { await api("/api/message/delete", { session: sid, index: ev.idx }); loadChat(); }
+  catch (e) { toast(e.message); }
+}
+
+$("#send").onclick = send;
+$("#stop").onclick = doStop;
+$("#inp").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+$("#inp").addEventListener("input", autoGrow);
+$("#inp").addEventListener("focus", () => $("#scrollDown").classList.remove("on"));
+$("#newChat").onclick = newChat;
+/* #menuBtn removed — #expand-left already toggles the collapsed sidebar. */
+$("#left-toggle").onclick = () => {
+  $("#app").classList.add("leftcollapsed");
+  try { store.set("omni_leftcollapsed", "1"); } catch (_) {}
+};
+$("#expand-left").onclick = () => {
+  $("#app").classList.remove("leftcollapsed");
+  try { store.set("omni_leftcollapsed", "0"); } catch (_) {}
+};
+$("#allow").onclick = () => answer(true);
+$("#deny").onclick = () => answer(false);
+$("#autoBox").onchange = async e => {
+  if (e.target.checked && !(await confirmDlg("Enable auto-approve?", "Auto-approve lets the agent run shell commands and change files without asking. Only use this in a workspace you trust.", "Enable"))) { e.target.checked = false; return; }
+  const d = await api("/api/auto", { session: sid, on: e.target.checked });
+  $("#autoTog").classList.toggle("on", d.auto);
+  $("#autoBanner").classList.toggle("on", d.auto);
+};
+$("#strictBox").onchange = async e => {
+  const d = await api("/api/strict", { on: e.target.checked });
+  $("#strictTog").classList.toggle("on", d.strict);
+  toast("Strict mode " + (d.strict ? "ON" : "OFF"));
+};
+$("#bgBox").onchange = async e => {
+  try {
+    const d = await api("/api/shell_bg", { on: e.target.checked });
+    $("#bgTog").classList.toggle("on", d.on);
+    if (S) S.shell_bg_default = d.on;
+    toast("background shell executions " + (d.on ? "ON — run_shell will detach" : "OFF — run_shell streams live"));
+  } catch (err) { toast(err.message); }
+};
+$("#killAllShells").onclick = async () => {
+  const running = (window.__shellJobs || []).filter(j => j.alive);
+  if (!running.length) return toast("No running background shells");
+  if (!(await confirmDlg("Stop all background shells?",
+      "This will terminate " + running.length + " running job(s):\n\n" +
+      running.map(j => "• " + j.cmd).join("\n"), "Stop all"))) return;
+  try {
+    const r = await api("/api/shell_jobs/kill_all", {});
+    toast("Stopped " + (r.stopped || running.length) + " job(s)");
+    loadShellJobs();
+  } catch (e) { toast(e.message, 6000); }
+};
+$("#attach").onclick = () => $("#fileIn").click();
+$("#fileIn").onchange = e => { upload([...e.target.files]); e.target.value = ""; };
+logEl.addEventListener("dragover", e => e.preventDefault());
+logEl.addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]); });
+
+document.addEventListener("keydown", e => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    $("#inp").focus();
+  } else if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
+    e.preventDefault();
+    newChat();
+  } else if (mod && e.key === "/") {
+    e.preventDefault();
+    $("#sessSearch").focus();
+  } else if (e.key === "Escape" && document.activeElement === $("#inp") && !$("#inp").value) {
+    $("#inp").blur();
+  }
+});
+
+let _refocusTimer = null;
+function _watchdogRefocus() {
+  if (_refocusTimer) clearTimeout(_refocusTimer);
+  _refocusTimer = setTimeout(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    if ($("#modal").classList.contains("on")) return;
+    if ($("#confirm").classList.contains("on")) return;
+    if ($("#browse")) return;
+    const inp = $("#inp");
+    if (!inp || !inp.value) return;
+    try { inp.focus({ preventScroll: true }); } catch (_) {}
+  }, 120);
+}
+document.addEventListener("focusout", _watchdogRefocus, true);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") _watchdogRefocus();
+});
+
+async function openDiagnostics() {
+  let lines = [];
+  try {
+    const d = await api("/api/logs/tail?n=400");
+    lines = d.lines || [];
+  } catch (e) {
+    return toast("Could not load diagnostics: " + e.message);
+  }
+  document.getElementById("diag")?.remove();
+  const overlay = h("div", { id: "diag", style:
+    "position:fixed;inset:0;background:rgba(20,17,14,.55);backdrop-filter:blur(8px);" +
+    "display:flex;align-items:center;justify-content:center;z-index:55;padding:20px" });
+  const dlg = h("div", { class: "dlg", style:
+    "background:var(--panel);border:1px solid var(--line);border-radius:18px;" +
+    "padding:22px;width:min(900px,96vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--e4)" },
+    h("h3", { style: "margin:0 0 12px !important;font-size:16px", text: "Backend diagnostics (last 400 lines)" }),
+    h("pre", { style:
+      "flex:1;overflow:auto;background:var(--code);color:var(--code-ink);" +
+      "padding:14px;border-radius:12px;font:12px/1.5 var(--font-mono);" +
+      "white-space:pre-wrap;word-break:break-word;margin:0",
+      text: lines.join("\n") || "(empty)" }),
+    h("div", { style: "display:flex;justify-content:flex-end;gap:8px;margin-top:12px" },
+      h("button", { text: "Close", onclick: () => overlay.remove() })));
+  overlay.append(dlg);
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  document.body.append(overlay);
+}
+
+function openRight(tab) {
+  $("#app").classList.add("rightopen");
+  store.set("omni_tab", tab);
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "pane-" + tab));
+  if (tab === "files") loadFiles();
+  else if (tab === "mcp") { refreshKeys(true); }
+  else if (tab === "memory") { loadMemory(); }
+  else if (tab === "skills") { loadSkills(); }
+  else if (tab === "gateway") { loadGateway(); }
+  else if (tab === "schedules") { loadSchedules(); }
+  else if (tab === "insights") { loadInsights(); }
+  else refreshKeys(true);
+}
+$("#diagBtn").onclick = () => openDiagnostics();
+$("#keysBtn").onclick = () => $("#app").classList.contains("rightopen") ? $("#app").classList.remove("rightopen") : openRight("keys");
+$("#closeRight").onclick = () => $("#app").classList.remove("rightopen");
+document.querySelectorAll(".tabs [data-tab]").forEach(b => b.onclick = () => openRight(b.dataset.tab));
+
+$("#routeChip").onclick = () => {
+  if (!lastRoute) return toast("No request yet");
+  toast(`${lastRoute.pool} · key ${lastRoute.provider} · ${lastRoute.model}` + (lastRoute.fallback ? ` (fallback: ${lastRoute.reason})` : ""), 5000);
+};
+$("#wsChip").addEventListener("click", () => {
+  openBrowser((S && S.workspace) || "", async (p) => {
+    const r = await api("/api/workspace/set", { path: p });
+    try { S = await api("/api/state"); } catch (_) {}
+    $("#wsChip").replaceChildren("workspace: ", h("b", { text: r.workspace }));
+    toast("Workspace changed to " + r.workspace);
+    await refreshKeys(true);
+  });
+});
+
+(async function init() {
+  // Restore the collapsed-sidebar preference (only ever set by clicking ◀).
+  try {
+    if (store.get("omni_leftcollapsed") === "1") {
+      $("#app").classList.add("leftcollapsed");
+    }
+  } catch (_) {}
+  await refreshKeys(true, true, false);
+  await loadChat();
+  loadSessions();
+  loadShellJobs();
+  setInterval(loadShellJobs, 5000);
+  if (S) {
+    $("#strictBox").checked = !!S.strict;
+    $("#strictTog").classList.toggle("on", !!S.strict);
+    $("#bgBox").checked = !!S.shell_bg_default;
+    $("#bgTog").classList.toggle("on", !!S.shell_bg_default);
+  }
+  const draft = store.get("omni_draft_" + sid) || "";
+  if (draft) { $("#inp").value = draft; autoGrow(); }
+  if (S && !S.pools.length) { openRight("keys"); toast("Add your first API key to start"); }
+})();
+</script>
+</body>
+</html>

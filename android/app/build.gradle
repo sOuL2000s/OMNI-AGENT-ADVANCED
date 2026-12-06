@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ai.omni.agent'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ai.omni.agent'
+        minSdk 24
+        targetSdk 34
+        versionCode (System.getenv('OMNI_VERSION_CODE') ?: '1').toInteger()
+        versionName (System.getenv('OMNI_VERSION_NAME') ?: '3.1.0')
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug   // sideload-ready; use your own keystore for the Play Store
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

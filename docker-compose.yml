@@ -1,0 +1,17 @@
+services:
+  omni:
+    image: ghcr.io/${GITHUB_REPOSITORY:-your-user/omni-agent}:latest
+    build: .
+    restart: unless-stopped
+    ports:                       # bound to this machine only; change to "8780:8780" to share on your LAN
+      - "127.0.0.1:8780:8780"    # web UI
+      - "127.0.0.1:20128:20128"  # OpenAI/Anthropic-compatible gateway
+    environment:
+      AGENT_UI_TOKEN: ${AGENT_UI_TOKEN:-}      # set a fixed login token (otherwise see `docker compose logs`)
+      AGENT_GATEWAY_KEY: ${AGENT_GATEWAY_KEY:-}
+      AGENT_AUTO_APPROVE: ${AGENT_AUTO_APPROVE:-}
+    volumes:
+      - omni-data:/data          # keys, memory, skills, schedules
+      - ./workspace:/workspace   # files the agent may work on
+volumes:
+  omni-data:

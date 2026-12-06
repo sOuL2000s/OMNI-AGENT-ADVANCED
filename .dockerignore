@@ -1,0 +1,12 @@
+.git
+.env
+data
+workspace
+.venv
+**/__pycache__
+dist
+*.build
+*.dist
+android
+tests
+combined_project_files.txt

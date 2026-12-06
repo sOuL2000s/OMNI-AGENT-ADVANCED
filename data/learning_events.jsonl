@@ -1,0 +1,2 @@
+{"t": 1796543479.6, "kind": "memory", "text": "remembered 1 fact: The user is located in Kolkata, West Bengal, India."}
+{"t": 1796543479.6, "kind": "lesson", "text": "Use wttr.in with format strings (e.g., ?format=%l:+%c+%t+%w+%h) for clean, parseable weather data instead of scraping HTML weather sites."}
