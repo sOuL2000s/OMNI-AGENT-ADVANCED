@@ -379,28 +379,49 @@ textarea.keysbox{width:100%;height:76px;font:12px var(--font-mono);line-height:1
 #browse .listing .f:focus{outline:2px solid var(--accent);outline-offset:-2px}
 #browse .listing .f .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* ---------- responsive ---------- */
-@media (max-width:1100px){:root{--rightw:420px}}
+/* ---------- responsive ----------
+   >=1360  both sidebars docked
+   900-1359 left docked, right panel is a drawer over the chat
+   <900    both are drawers (swipe or ☰), toggles move into the left drawer  */
+html,body{overflow-x:hidden}
+#right .tabs #closeRight{position:sticky;right:0;background:var(--panel);box-shadow:-10px 0 8px -6px var(--panel);z-index:2}
+.side-toggles{display:none;padding:8px 12px 4px;border-top:1px solid var(--line);flex:none}
+.side-toggles .side-label{padding:6px 4px}
+.side-toggles label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 6px;font-size:14px;color:var(--ink-2);cursor:pointer;border-radius:8px}
+.side-toggles label:hover{background:var(--bg-2)}
+.side-toggles input{width:18px;height:18px}
 @media (max-width:1500px){#app.rightopen #routeChip,#app.rightopen #cmdBtn{display:none}#app.rightopen .chip{max-width:22vw}}
-@media (max-width:1023px){
+@media (max-width:1359px){
   #app,#app.rightopen{grid-template-columns:var(--sidebar) minmax(0,1fr) 0}
-  #right{position:fixed;top:0;right:0;bottom:0;width:min(440px,94vw);transform:translateX(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:30;box-shadow:var(--e4)}
-  #app.rightopen #right{transform:none}
-  .chip{max-width:26vw}
+  #app.leftcollapsed,#app.leftcollapsed.rightopen{grid-template-columns:0 minmax(0,1fr) 0}
+  #right{position:fixed;top:0;right:0;bottom:0;width:min(470px,100vw);transform:translateX(100%);visibility:hidden;
+    transition:transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s linear .24s;z-index:30;box-shadow:var(--e4)}
+  #app.rightopen #right{transform:none;visibility:visible;transition:transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
+  #app.rightopen #backdrop{display:block;position:fixed;inset:0;background:rgba(8,14,19,.42);z-index:25;animation:fadein .2s}
+  #app.rightopen #routeChip,#app.rightopen #cmdBtn{display:inline-flex}
+  #app.rightopen .chip{max-width:34vw}
+  .chip{max-width:30vw}
 }
-@media (max-width:767px){
-  #app,#app.rightopen,#app.leftcollapsed{grid-template-columns:minmax(0,1fr) 0}
-  #left{position:fixed;top:0;left:0;bottom:0;width:min(300px,86vw);transform:translateX(-100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:30;box-shadow:var(--e4)}
-  #app.leftopen #left{transform:none}
-  #app.leftopen #backdrop,#app.rightopen #backdrop{display:block;position:fixed;inset:0;background:rgba(8,14,19,.45);z-index:25}
+@media (max-width:1180px){
+  #routeChip,#cmdBtn,#app.rightopen #routeChip,#app.rightopen #cmdBtn{display:none}
+  label.tog{padding:4px 8px}
+}
+@media (max-width:899px){
+  #app,#app.rightopen,#app.leftcollapsed,#app.leftcollapsed.rightopen{grid-template-columns:minmax(0,1fr) 0}
+  #left{position:fixed;top:0;left:0;bottom:0;width:min(310px,88vw);transform:translateX(-100%);visibility:hidden;
+    transition:transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s linear .24s;z-index:30;box-shadow:var(--e4)}
+  #app.leftopen #left{transform:none;visibility:visible;transition:transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
+  #app.leftopen #backdrop{display:block;position:fixed;inset:0;background:rgba(8,14,19,.42);z-index:25;animation:fadein .2s}
   #menuBtn{display:inline-flex}
   #left-toggle,#expand-left,#app.leftcollapsed #expand-left{display:none!important}
-  #right{width:100%}
-  header{padding:8px 10px;gap:6px}
-  .toggle-group,#cmdBtn,#diagBtn{display:none}
+  #app.leftcollapsed header{padding-left:18px}
+  .side-toggles{display:block}
+  .toggle-group,#diagBtn{display:none}
   #wsChip{flex:1 1 0;max-width:none}
-  #routeChip{display:none}
   #autoBanner{font-size:11.5px;padding:6px 10px}
+}
+@media (max-width:767px){
+  header{padding:8px 10px;gap:6px}
   .col{padding:0 14px}
   .asst .bubble{font-size:16px}
   .user .bubble{max-width:90%}
@@ -408,7 +429,10 @@ textarea.keysbox{width:100%;height:76px;font:12px var(--font-mono);line-height:1
   .empty{margin-top:4vh}
   #composer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
   .composer-hint{display:none}
+  #left,#right{padding-bottom:env(safe-area-inset-bottom)}
 }
+@media (max-width:480px){#right{width:100vw}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -428,6 +452,13 @@ textarea.keysbox{width:100%;height:76px;font:12px var(--font-mono);line-height:1
     <div id="shelljobs" class="scroll-sec shells"></div>
     <div class="side-label">Recent</div>
     <div id="sessions" class="scroll-sec sessions"></div>
+    <div class="side-toggles" id="sideToggles">
+      <div class="side-label">Safety</div>
+      <label><span>Verify claims (strict)</span><input type="checkbox" data-proxy="strictBox"></label>
+      <label><span>Auto-approve tools</span><input type="checkbox" data-proxy="autoBox"></label>
+      <label><span>Background shell</span><input type="checkbox" data-proxy="bgBox"></label>
+      <button class="ghost" id="sideLogs" style="width:100%;justify-content:flex-start;margin-top:4px">Logs</button>
+    </div>
     <div class="side-foot"><span id="sideStatus" class="grow">connecting…</span>
       <button class="ghost icon" id="sideInsights" title="What Omni has learned" aria-label="Insights">Insights</button></div>
   </aside>
@@ -2070,6 +2101,43 @@ document.addEventListener("keydown", (e) => {
 $("#menuBtn").onclick = () => $("#app").classList.toggle("leftopen");
 $("#backdrop").onclick = () => $("#app").classList.remove("leftopen", "rightopen");
 $("#sideInsights").onclick = () => { $("#app").classList.remove("leftopen"); openRight("insights"); };
+
+/* ---------- Drawers: proxies, swipe, focus ---------- */
+function syncProxies() {
+  document.querySelectorAll("[data-proxy]").forEach(p => { const o = document.getElementById(p.dataset.proxy); if (o) p.checked = o.checked; });
+}
+document.querySelectorAll("[data-proxy]").forEach(p => p.addEventListener("change", () => {
+  const o = document.getElementById(p.dataset.proxy);
+  if (o && o.checked !== p.checked) o.click();
+  setTimeout(syncProxies, 400);
+}));
+["strictBox", "autoBox", "bgBox"].forEach(id => document.getElementById(id).addEventListener("change", () => setTimeout(syncProxies, 50)));
+$("#sideLogs").onclick = () => { $("#app").classList.remove("leftopen"); openDiagnostics(); };
+$("#menuBtn").addEventListener("click", syncProxies);
+(function swipe() {
+  let x0 = null, y0 = 0, t0 = 0;
+  const app = () => $("#app");
+  addEventListener("touchstart", e => {
+    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+  }, { passive: true });
+  addEventListener("touchend", e => {
+    if (x0 === null) return;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = Math.abs(t.clientY - y0);
+    const quick = Date.now() - t0 < 600;
+    const a = app(), narrow = innerWidth < 900, drawerRight = innerWidth < 1360;
+    if (quick && Math.abs(dx) > 70 && dy < 45) {
+      if (dx > 0) {                                   // swipe right
+        if (a.classList.contains("rightopen") && drawerRight) a.classList.remove("rightopen");
+        else if (narrow && x0 < 28 && !a.classList.contains("leftopen")) { syncProxies(); a.classList.add("leftopen"); }
+      } else if (a.classList.contains("leftopen") && narrow) a.classList.remove("leftopen");   // swipe left
+    }
+    x0 = null;
+  }, { passive: true });
+  // leaving drawer widths must not leave a stale overlay behind
+  addEventListener("resize", () => {
+    if (innerWidth >= 900) app().classList.remove("leftopen");
+  });
+})();
 function updateSideStatus() {
   const el = $("#sideStatus"); if (!el || !S) return;
   const pools = S.pools || [];
@@ -2726,7 +2794,10 @@ async function openDiagnostics() {
 function openRight(tab) {
   $("#app").classList.add("rightopen");
   store.set("omni_tab", tab);
-  document.querySelectorAll(".tabs [data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => {
+    b.classList.toggle("on", b.dataset.tab === tab);
+    if (b.dataset.tab === tab && b.scrollIntoView) b.scrollIntoView({ inline: "nearest", block: "nearest" });
+  });
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "pane-" + tab));
   if (tab === "files") loadFiles();
   else if (tab === "mcp") { refreshKeys(true); }

@@ -261,3 +261,87 @@ def visual_rows(text: str, cols: int, indent: int = 2) -> int:
     for ln in text.split("\n"):
         total += max(1, -(-(visible_len(ln) + indent) // max(1, cols)))
     return total
+
+
+
+# ---------------------------------------------------------------- logo
+_LOGO = [
+    " ██████╗ ███╗   ███╗███╗   ██╗██╗",
+    "██╔═══██╗████╗ ████║████╗  ██║██║",
+    "██║   ██║██╔████╔██║██╔██╗ ██║██║",
+    "██║   ██║██║╚██╔╝██║██║╚██╗██║██║",
+    "╚██████╔╝██║ ╚═╝ ██║██║ ╚████║██║",
+    " ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═══╝╚═╝",
+]
+_LOGO_ASCII = [
+    "  ___  __  __ _  _ ___ ",
+    " / _ \\|  \\/  | \\| |_ _|",
+    "| (_) | |\\/| | .` || | ",
+    " \\___/|_|  |_|_|\\_|___|",
+]
+_GRAD = ((60, 214, 191), (120, 170, 255))      # teal -> periwinkle, same as the web accent
+
+
+def unicode_ok() -> bool:
+    enc = getattr(sys.stdout, "encoding", None) or "ascii"
+    try:
+        "█╗─│•◆●❯".encode(enc)
+        return True
+    except (UnicodeEncodeError, LookupError):
+        return False
+
+
+def _lerp(a, b, t):
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def gradient(text: str, a=_GRAD[0], b=_GRAD[1], bold=False) -> str:
+    """Colour text left-to-right. Degrades to a single accent colour on 256-colour terminals."""
+    if MODE == "none":
+        return text
+    if MODE != "true":
+        return paint(text, "accent", bold=bold)
+    n = max(len(text) - 1, 1)
+    out = []
+    for i, ch in enumerate(text):
+        if ch == " ":
+            out.append(ch)
+            continue
+        r, g, bl = _lerp(a, b, i / n)
+        out.append(f"\033[38;2;{r};{g};{bl}m{ch}")
+    return (BOLD if bold else "") + "".join(out) + RESET
+
+
+def logo_lines() -> list[str]:
+    """The OMNI wordmark as a list of coloured lines (all the same visible width)."""
+    rows = _LOGO if unicode_ok() else _LOGO_ASCII
+    w = max(len(r) for r in rows)
+    return [gradient(r.ljust(w), bold=True) for r in rows]
+
+
+def logo_width() -> int:
+    return max(len(r) for r in (_LOGO if unicode_ok() else _LOGO_ASCII))
+
+
+def setup_stdio() -> None:
+    """Make output safe everywhere: UTF-8 on Windows consoles, ANSI enabled, never crash on a glyph."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.SetConsoleOutputCP(65001)
+            for h in (-11, -12):                       # stdout, stderr: enable ANSI escape processing
+                handle = k.GetStdHandle(h)
+                mode = ctypes.c_uint32()
+                if k.GetConsoleMode(handle, ctypes.byref(mode)):
+                    k.SetConsoleMode(handle, mode.value | 0x0004)
+        except Exception:
+            pass
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if sys.platform == "win32":
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            else:
+                stream.reconfigure(errors="replace")
+        except Exception:
+            pass

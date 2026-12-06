@@ -103,7 +103,20 @@ def _rule(label="", width=None, color=C.GRAY):
 
 
 # ---------------------------------------------------------------- banner
+_TIPS = [
+    "Press Ctrl+C once to interrupt a running task; your conversation is kept.",
+    "/learn shows the skills and lessons Omni has taught itself.",
+    "Correct Omni when it is wrong - corrections become lessons it reuses next time.",
+    "/bg <task> runs something in the background while you keep chatting.",
+    "/undo drops the last exchange; /retry runs your last message again.",
+    "omni ui opens the browser version with Insights, Schedules and the Gateway.",
+    "omni gateway turns your keys into an OpenAI/Anthropic-compatible endpoint.",
+    "Tab completes slash commands.",
+]
+
+
 def _print_banner(pm, pools):
+    import random
     ready = 0
     try:
         ready = sum(p["counts"]["ready"] for p in pm.summary())
@@ -111,17 +124,41 @@ def _print_banner(pm, pools):
         pass
     total = len(pm.items)
     primary = pools[0] if pools else "none"
-    mark = term.paint("◉", "accent", bold=True)
+    width = min(80, term.term_width())
+    skills = learned = 0
+    try:
+        from .tools import skills as _sk
+        rows = _sk._list_files(_current_cfg)
+        skills, learned = len(rows), sum(1 for r in rows if r["source"] == "auto")
+    except Exception:
+        pass
+    keystate = term.paint(f"{ready}/{total} keys ready", "ok" if ready else "bad", bold=True)
+    side = [
+        "",
+        term.paint("agent harness", "ink", bold=True) + " " + term.paint(_version(), "faint"),
+        term.paint("think · act · learn", "muted"),
+        keystate + term.paint(f"  ·  {pm.strategy}  ·  {primary}", "faint"),
+        term.paint(f"{skills} skills", "muted") + term.paint(f" ({learned} self-taught)", "faint"),
+        "",
+    ]
     print()
-    print(f" {mark} {term.paint('omni', 'ink', bold=True)} {term.paint(_version(), 'faint')}"
-          f"   {term.paint('self-hosted agent harness', 'muted')}")
-    print(term.rule(width=min(78, term.term_width())))
-    keystate = term.paint(f"{ready}/{total} ready", "ok" if ready else "bad")
+    if width >= term.logo_width() + 38:
+        for art, info in zip(term.logo_lines(), side + [""] * 8):
+            print("  " + art + "   " + info)
+    elif width >= term.logo_width() + 6:
+        for art in term.logo_lines():
+            print("  " + art)
+        print("  " + side[1] + "  " + side[3])
+    else:
+        mark = term.paint("◉" if term.unicode_ok() else "*", "accent", bold=True)
+        print(f" {mark} {term.gradient('omni', bold=True)} {term.paint(_version(), 'faint')}  {keystate}")
+    print()
+    print(term.rule(width=width))
     print(term.kv([
-        ("workspace", cfg_workspace_short(60)),
-        ("keys", f"{keystate}  {term.paint('· strategy ' + str(pm.strategy) + ' · primary ' + str(primary), 'faint')}"),
-        ("tips", term.paint("/help commands   /undo  /retry   Ctrl+C interrupts   omni ui  for the browser", "faint")),
+        ("workspace", cfg_workspace_short(max(20, width - 14))),
+        ("tips", term.paint("/help commands · /learn what Omni knows · Ctrl+C interrupts", "faint")),
     ], key_w=9))
+    print(" " + term.paint(("✦ " if term.unicode_ok() else "* ") + random.choice(_TIPS), "faint", italic=True))
     print()
 
 
@@ -232,7 +269,17 @@ def _ask_interactive(question, options, default=None):
 
 
 
+def _farewell():
+    try:
+        t = usage.snapshot(0)["totals"]
+        stats = f"{t['req']} model calls" + (f", {t['prompt_tokens'] + t['completion_tokens']:,} tokens" if t["req"] else "")
+    except Exception:
+        stats = ""
+    print("\n " + term.gradient("omni", bold=True) + term.paint("  see you soon" + (f" · {stats}" if stats else ""), "faint"))
+
+
 def _print_help():
+    print("\n " + term.gradient("omni", bold=True) + " " + term.paint(_version() + "  ·  commands", "faint"))
     groups = [
         ("Chat", [("/undo", "drop the last exchange"), ("/retry", "run your last message again"),
                   ("/reset", "clear the conversation"), ("/bg <task>", "run a task in the background"),
@@ -508,7 +555,7 @@ def chat_repl(cfg):
             q = input(_w("\n❯ ", C.ORANGE, bold=True)).strip()
         except (EOFError, KeyboardInterrupt):
             _clear_status()
-            print()
+            _farewell()
             return
         if not q:
             continue
@@ -519,6 +566,7 @@ def chat_repl(cfg):
             running_shells = [d for d in _shell_mod.list_detached() if d["alive"]]
             if running_agents or running_shells:
                 print(_w("(some background jobs are still running - use /kill N first if you want them gone)", C.GRAY))
+            _farewell()
             return
 
         if q == "/reset":
@@ -642,6 +690,7 @@ def chat_repl(cfg):
 
 
 def main():
+    term.setup_stdio()
     ap = argparse.ArgumentParser(prog="omni-agent")
     ap.add_argument("--version", action="version",
                     version=f"omni-agent {_version()}",

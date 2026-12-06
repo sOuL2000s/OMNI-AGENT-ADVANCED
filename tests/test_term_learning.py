@@ -104,3 +104,21 @@ class Learning(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Logo(unittest.TestCase):
+    def test_logo_rows_equal_width(self):
+        rows = [term.visible_len(l) for l in term.logo_lines()]
+        self.assertEqual(len(set(rows)), 1)
+        self.assertEqual(rows[0], term.logo_width())
+
+    def test_gradient_preserves_text(self):
+        self.assertEqual(plain(term.gradient("omni agent")), "omni agent")
+
+
+class ResponsiveUi(unittest.TestCase):
+    def test_breakpoints_and_drawers_present(self):
+        html = (Path(__file__).resolve().parent.parent / "agent" / "web" / "index.html").read_text(encoding="utf-8")
+        for needle in ("@media (max-width:1359px)", "@media (max-width:899px)", "data-proxy=\"strictBox\"",
+                       "visibility:hidden", "function syncProxies", "touchend"):
+            self.assertIn(needle, html)

@@ -48,6 +48,12 @@ feed both: the agent uses them, and so does every other tool you point at the ga
 Run the tests with `python -m pytest tests/` (offline; uses mock providers).
 
 
+## 0.2 What's new in 3.2
+
+- **Responsive sidebars:** the chat list and the settings panel are real drawers on tablets and phones (backdrop, Esc, edge swipe), the panel docks only on wide screens, and the safety toggles live in the phone drawer.
+- **Terminal:** a gradient OMNI wordmark with live key/skill status, rotating tips, a farewell summary, and safe output on legacy Windows consoles (UTF-8, ANSI enabled, ASCII logo fallback).
+- **Gemini 3:** tool calls now work (thought signatures are echoed back).
+
 ## 0.1 What's new in 3.1 — new look, self-learning, every platform
 
 **Interface**
