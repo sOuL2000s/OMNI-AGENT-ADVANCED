@@ -22,6 +22,7 @@ import subprocess
 import time
 import urllib.parse
 import urllib.request
+from html import unescape
 from html.parser import HTMLParser
 
 from .registry import tool, get_cancel
@@ -94,9 +95,9 @@ def _html_to_text(html: str) -> str:
 
 
 # ---------------------------------------------------------------- web_fetch
-@tool("web_fetch", "Fetch a URL and return readable text (HTML stripped).",
-      {"url": {"type": "string"}}, ["url"])
-def web_fetch(cfg, url):
+@tool("web_fetch", "Fetch a URL and return its readable text (web pages, PDFs, JSON). Long pages continue with `offset`.",
+      {"url": {"type": "string"}, "offset": {"type": "integer"}}, ["url"])
+def web_fetch(cfg, url, offset=0):
     cancel = get_cancel()
     if _use_browser():
         options = Options()
@@ -136,17 +137,23 @@ def web_fetch(cfg, url):
                     pass
 
     # ---- urllib path, with cancel support
-    req = urllib.request.Request(url, headers={"User-Agent": "omni-agent/2.1"})
+    if not re.match(r"^https?://", url or "", re.I):
+        url = "https://" + (url or "").lstrip("/")
+    req = urllib.request.Request(url, headers={
+        "User-Agent": _BING_UA, "Accept": "text/html,application/xhtml+xml,application/json,text/plain,application/pdf,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9", "Accept-Encoding": "gzip"})
 
-    # Run the fetch on a worker thread so cancel can abandon it. The
-    # worker will eventually time out (30s) on its own; the caller gets
-    # control back as soon as cancel fires.
+    # Run the fetch on a worker thread so cancel can abandon it.
     box = {}
 
     def _do():
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
-                box["v"] = r.read(2_000_000).decode("utf-8", "replace")
+                raw = r.read(12_000_000)
+                if (r.headers.get("Content-Encoding") or "").lower() == "gzip":
+                    import gzip
+                    raw = gzip.decompress(raw)
+                box["v"] = (raw, r.headers.get_content_type(), r.headers.get_content_charset(), r.geturl())
         except Exception as e:
             box["e"] = e
 
@@ -162,8 +169,42 @@ def web_fetch(cfg, url):
             t.join(0.2)
 
     if "e" in box:
-        raise box["e"]
-    return _html_to_text(box.get("v", ""))
+        e = box["e"]
+        code = getattr(e, "code", None)
+        if code in (401, 403, 429, 503):
+            return (f"ERROR: {url} refused the request (HTTP {code}). Try the `browser` tool, which uses a real "
+                    f"browser, or a different source.")
+        raise e
+    raw, ctype, charset, final = box["v"]
+    title = ""
+    if ctype == "application/pdf" or raw[:4] == b"%PDF":
+        import tempfile
+        from .. import media
+        fd, tmp = tempfile.mkstemp(suffix=".pdf")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(raw)
+            text = media.pdf_text(tmp)[0]
+        finally:
+            os.unlink(tmp)
+    elif ctype.startswith("image/"):
+        return f"ERROR: {url} is an image. Open it with the browser tool (action=open, then screenshot) to see it."
+    else:
+        html = raw.decode(charset or "utf-8", "replace")
+        if "html" in ctype or html.lstrip()[:1] == "<":
+            m = re.search(r"(?is)<title[^>]*>(.*?)</title>", html)
+            title = " ".join(unescape(m.group(1)).split()) if m else ""
+            text = re.sub(r"\n\s*\n\s*\n+", "\n\n", _html_to_text(html))
+            if len(text) < 200 and len(html) > 3000:
+                text += ("\n[This page is built by JavaScript, so little text came back. "
+                         "Use the `browser` tool to read it.]")
+        else:
+            text = html
+    offset = max(0, int(offset or 0))
+    part = text[offset:offset + 16000]
+    more = (f"\n...[{len(text) - offset - 16000} more characters; call again with offset={offset + 16000}]"
+            if len(text) > offset + 16000 else "")
+    return (f"# {title}\n" if title else "") + (f"URL: {final}\n\n" if final != url else "") + part + more
 
 
 # ---------------------------------------------------------------- web_search backends
@@ -328,7 +369,8 @@ def _search_curl(query, max_results):
     cancel = get_cancel()
     proc = None
     try:
-        kwargs = dict(capture_output=True, text=True, timeout=20)
+        kwargs = dict(stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                      encoding="utf-8", errors="replace")
         if os.name == "nt":
             kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
         else:

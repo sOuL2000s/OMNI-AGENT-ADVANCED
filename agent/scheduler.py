@@ -202,7 +202,11 @@ def _run_job(cfg, j) -> None:
     started = time.time()
     try:
         logs.notice(f"scheduler: running '{j['name']}'")
-        final = _loop.run(cfg, _loop.new_history(cfg), j["prompt"])
+        # Nobody is watching: anything that needs approval is refused unless
+        # auto-approve is on. (It used to wait on the terminal's keyboard.)
+        from . import safety
+        safety.set_approver(lambda action, tool=None: bool(getattr(cfg, "auto_approve", False)))
+        final = _loop.run(cfg, _loop.new_history(cfg), j["prompt"], on_event=lambda *a, **k: None)
         status = "ok" if not str(final).startswith("[error]") else "error: " + str(final)[:200]
         out = str(final)[:4000]
         logs.info(f"scheduler: '{j['name']}' -> {out[:160]}")

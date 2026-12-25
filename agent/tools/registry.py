@@ -47,7 +47,9 @@ def capture_context():
     return {"cancel": get_cancel(),
             "approver": getattr(safety._tl, "approver", None),
             "auto": getattr(safety._tl, "auto", None),
+            "asker": getattr(safety._tl, "asker", None),
             "emit": emit,
+            "images": getattr(_tl, "images", None),
             "run": dict(get_run())}
 
 
@@ -58,12 +60,30 @@ def apply_context(ctx):
     _tl.cancel = ctx.get("cancel")
     safety._tl.approver = ctx.get("approver")
     safety._tl.auto = ctx.get("auto")
+    safety._tl.asker = ctx.get("asker")
+    _tl.images = ctx.get("images")
     try:
         from . import shell as _shell
         _shell._tl.emit = ctx.get("emit")
     except Exception:
         pass
     _tl.run = dict(ctx.get("run") or {})
+
+
+# ------------------------------------------------------------------ images from tools
+def begin_images():
+    """Start collecting pictures produced by the next tool call on this thread."""
+    _tl.images = []
+    return _tl.images
+
+
+def attach_image(path, name=""):
+    """Tools call this to show the model a picture (screenshot, page, photo)."""
+    box = getattr(_tl, "images", None)
+    if box is None:
+        return False
+    box.append({"path": str(path), "name": name or str(path).replace("\\", "/").rsplit("/", 1)[-1]})
+    return True
 
 
 # ------------------------------------------------------------------ schema normalisation
@@ -156,7 +176,11 @@ def register_external(name, description, parameters, fn, required=None):
             "description": (description or "")[:1000],
             "parameters": params}},
         "required": list(params.get("required") or []),
+        "external": True,
     }
+
+
+DEFER_AT = 24
 
 
 def schemas(denied=None):
@@ -170,8 +194,14 @@ def schemas(denied=None):
     """
     out = []
     denied = set(denied or ()) | set(get_run().get("denied") or ())
+    # With many MCP tools connected, sending every schema drowns small models.
+    # Beyond DEFER_AT they are found with tool_search instead.
+    deferring = sum(1 for t in TOOLS.values() if t.get("external")) > DEFER_AT
+    loaded = set(get_run().get("loaded_tools") or ())
+    if not deferring:
+        denied.add("tool_search")
     for name, t in TOOLS.items():
-        if name in denied:
+        if name in denied or (t.get("external") and deferring and name not in loaded):
             continue
         s = t["schema"]
         params = s["function"].get("parameters")
@@ -236,9 +266,102 @@ def _repair_json(text):
     raise ValueError("not valid JSON")
 
 
+# Names models commonly invent, mapped to ours. Exact names always win.
+_TOOL_ALIAS = {
+    "bash": "run_shell", "shell": "run_shell", "terminal": "run_shell", "execute_command": "run_shell",
+    "run_command": "run_shell", "exec": "run_shell", "cmd": "run_shell", "powershell": "run_shell",
+    "read": "read_file", "cat": "read_file", "open_file": "read_file", "view_file": "read_file", "view": "read_file",
+    "write": "write_file", "create_file": "write_file", "save_file": "write_file", "write_to_file": "write_file",
+    "edit": "edit_file", "replace_in_file": "edit_file", "str_replace": "edit_file", "str_replace_editor": "edit_file",
+    "apply_diff": "edit_file", "ls": "list_dir", "list_files": "list_dir", "list_directory": "list_dir",
+    "grep": "search_files", "search": "search_files", "find_files": "glob_files", "glob": "glob_files",
+    "python": "execute_python", "run_python": "execute_python", "code_interpreter": "execute_python",
+    "fetch": "web_fetch", "fetch_url": "web_fetch", "google": "web_search", "search_web": "web_search",
+    "todowrite": "todo", "todo_write": "todo", "task": "delegate_task", "see_image": "view_image",
+    "open_image": "view_image", "read_image": "view_image", "screenshot": "computer",
+}
+_ARG_ALIAS = {
+    "path": ("file_path", "filepath", "file", "filename", "file_name", "target_file", "absolute_path", "dir", "directory", "folder"),
+    "command": ("cmd", "script", "shell_command", "code"),
+    "content": ("contents", "text", "file_text", "data", "body"),
+    "old": ("old_string", "old_str", "old_text", "search", "find", "original"),
+    "new": ("new_string", "new_str", "new_text", "replace", "replacement", "updated"),
+    "pattern": ("regex", "query", "search_term", "keyword"),
+    "query": ("q", "search_query", "search_term", "text"),
+    "url": ("link", "uri", "href", "website"),
+    "code": ("python_code", "script", "source", "program"),
+    "goal": ("task", "prompt", "description", "objective"),
+    "start": ("start_line", "line_start", "offset"), "end": ("end_line", "line_end"),
+    "cwd": ("workdir", "working_directory"), "background": ("run_in_background", "is_background"),
+}
+
+
+def resolve_name(name):
+    """Map a near-miss tool name to a real one, or return it unchanged."""
+    if name in TOOLS:
+        return name
+    n = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(name or "")).lower().replace("-", "_").strip()
+    n = re.sub(r"^(functions?|tools?|default_api|omni)[.:/]+", "", n)
+    if n in TOOLS:
+        return n
+    if n in _TOOL_ALIAS and _TOOL_ALIAS[n] in TOOLS:
+        return _TOOL_ALIAS[n]
+    import difflib
+    close = difflib.get_close_matches(n, list(TOOLS), n=1, cutoff=0.86)
+    return close[0] if close else name
+
+
+def _coerce(name, parsed):
+    """Fix argument names and types that weaker models get slightly wrong."""
+    props = TOOLS[name]["schema"]["function"]["parameters"].get("properties") or {}
+    if not isinstance(parsed, dict) or not props:
+        return parsed
+    if len(parsed) == 1 and not (set(parsed) & set(props)):
+        inner = next(iter(parsed.values()))
+        if next(iter(parsed)) in ("arguments", "args", "parameters", "input", "params") and isinstance(inner, dict):
+            parsed = inner
+    out = dict(parsed)
+    for want in props:
+        if want in out:
+            continue
+        for alt in _ARG_ALIAS.get(want, ()):
+            if alt in out and alt not in props:
+                out[want] = out.pop(alt)
+                break
+    # Unknown extras would raise TypeError and waste a turn. Only drop them when
+    # nothing required is missing, so a wrong name is still reported clearly.
+    if all(k in out for k in TOOLS[name].get("required") or []) and not TOOLS[name].get("external"):
+        out = {k: v for k, v in out.items() if k in props}
+    for k, v in list(out.items()):
+        t = (props.get(k) or {}).get("type")
+        try:
+            if v is None and k not in (TOOLS[name].get("required") or []):
+                out.pop(k)
+            elif t == "integer" and isinstance(v, (str, float)) and not isinstance(v, bool):
+                out[k] = int(float(v))
+            elif t == "number" and isinstance(v, str):
+                out[k] = float(v)
+            elif t == "boolean" and isinstance(v, str):
+                out[k] = v.strip().lower() in ("1", "true", "yes", "on")
+            elif t in ("array", "object") and isinstance(v, str) and v.strip()[:1] in "[{":
+                out[k] = _repair_json(v)
+            elif t == "array" and not isinstance(v, list):
+                out[k] = [v]
+            elif t == "string" and isinstance(v, (dict, list)):
+                out[k] = json.dumps(v, ensure_ascii=False, indent=2)
+            elif t == "string" and isinstance(v, (int, float)) and not isinstance(v, bool):
+                out[k] = str(v)
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
 def call(cfg, name, args):
+    name = resolve_name(name)
     if name not in TOOLS:
-        return f"ERROR: unknown tool {name}"
+        import difflib
+        near = difflib.get_close_matches(str(name), list(TOOLS), n=4, cutoff=0.3)
+        return f"ERROR: unknown tool {name}. " + (f"Did you mean: {', '.join(near)}?" if near else "")
     if name in (get_run().get("denied") or ()):
         return f"ERROR: tool `{name}` is not available in this context."
     try:
@@ -257,6 +380,7 @@ def call(cfg, name, args):
                 )
         else:
             parsed = args or {}
+        parsed = _coerce(name, parsed)
 
         # 2. Check required arguments up front so the model gets a clear
         #    error instead of a Python TypeError.

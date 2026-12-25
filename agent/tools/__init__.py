@@ -1,6 +1,6 @@
 # agent/tools/__init__.py
 from . import files, shell, web, memory, office, admin, skills  # noqa: F401
-from . import parallel, automation, agentic  # noqa: F401
+from . import parallel, automation, agentic, vision, interact, browser, computer  # noqa: F401
 try:
     from . import mcp_bridge  # noqa: F401
 except Exception:

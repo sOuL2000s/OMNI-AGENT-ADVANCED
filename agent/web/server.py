@@ -42,12 +42,11 @@ import hashlib
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs, quote
+from urllib.parse import urlparse, parse_qs, quote, unquote
 
-from .. import loop, llm, safety, commands, logs, learning, scheduler
+from .. import loop, llm, safety, commands, logs, learning, scheduler, media, checkpoints, transcribe
 from ..providers import PRESETS, STRATEGIES
 from ..tools import shell as _shell
-from .. import stt as _stt
 from ..tools.memory import memory_clear_all
 
 
@@ -65,7 +64,17 @@ def _find_index() -> Path:
 INDEX = _find_index()
 _STATIC = {"/manifest.webmanifest": ("manifest", ""), "/icon-192.png": ("img", "icon-192.png"),
            "/icon-512.png": ("img", "icon-512.png"),
-           "/favicon.svg": ("svg", "favicon.svg"), "/favicon-32.png": ("img", "favicon-32.png")}
+           "/favicon.svg": ("svg", "favicon.svg"), "/favicon-32.png": ("img", "favicon-32.png"),
+           "/app.css": ("text/css; charset=utf-8", "app.css"),
+           "/app.js": ("text/javascript; charset=utf-8", "app.js"),
+           "/temml.min.js": ("text/javascript; charset=utf-8", "temml.min.js"),
+           "/schibsted.woff2": ("font/woff2", "schibsted.woff2"),
+           "/plexmono.woff2": ("font/woff2", "plexmono.woff2")}
+_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; "
+        "media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; "
+        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+# Pages the agent makes run in an opaque origin: they cannot reach Omni's API or cookies.
+_PREVIEW_CSP = "sandbox allow-scripts allow-popups allow-forms allow-modals allow-downloads"
 SID_RE = re.compile(r"^[a-f0-9]{8,32}$")
 MAX_JSON = 5 * 1024 * 1024
 MAX_UPLOAD = 50 * 1024 * 1024
@@ -75,7 +84,8 @@ MAX_POLL_EVENTS = 200
 STREAM_COALESCE_SECONDS = 0.1
 
 MAX_RENDER_CHARS = 20000
-APPROVAL_TIMEOUT = 120
+APPROVAL_TIMEOUT = 900          # you may have stepped away; the task simply waits
+QUESTION_TIMEOUT = 3600
 DEEP_SEARCH_TIMEOUT = 5.0
 
 
@@ -109,6 +119,11 @@ class Session:
         self._title = self._load_title()
         self._stream_buf = {}
         self._stream_last = {}
+        self.mode = "ask"
+        self.effort = ""
+        self.inbox = []
+        self.live = ""
+        self.sign = lambda path: ""
 
     @property
     def file(self):
@@ -140,13 +155,26 @@ class Session:
         if self._title:
             return self._title
         for m in self.history:
-            if m.get("role") == "user":
-                return str(m.get("content", ""))[:60]
+            if loop.is_request(m):
+                return " ".join(str(m.get("_text") or m.get("content", "")).split())[:60] or "Attached files"
         return "New chat"
+
+    def files_view(self, files):
+        """Attachment list as the browser may see it (signed links, no raw access)."""
+        return [{"name": f.get("name"), "kind": f.get("kind", "image"), "size": f.get("size", 0),
+                 "path": f.get("path"), "url": self.sign(f["path"]) if f.get("path") else ""} for f in files or []]
 
     def emit(self, kind, text="", **extra):
         with self.cond:
-            if kind in ("tool_stream", "assistant_delta"):
+            if kind == "assistant_delta":
+                self.live += text
+            elif kind in ("assistant", "assistant_reset", "final", "tool", "error", "done"):
+                self.live = ""
+            if kind == "tool_image":
+                extra["url"] = self.sign(extra.pop("path"))
+            if extra.get("files") and kind == "user":
+                extra["files"] = self.files_view(extra["files"])
+            if kind in ("tool_stream", "assistant_delta", "thinking_delta"):
                 sid = extra.get("id") if kind == "tool_stream" else extra.setdefault("id", "_asst")
                 if sid is not None:
                     if self.events:
@@ -190,7 +218,7 @@ class Session:
             if chunk and chunk[-1]["_seq"] < self._seq:
                 # Far behind: skip purely cosmetic live-stream chunks (the
                 # finished tool result / final answer carries the full text).
-                chunk = [e for e in chunk if e.get("type") not in ("tool_stream", "assistant_delta")]
+                chunk = [e for e in chunk if e.get("type") not in ("tool_stream", "assistant_delta", "thinking_delta")]
             nxt = chunk[-1]["_seq"] if chunk else after
             for e in chunk:
                 e["_sent"] = True
@@ -232,18 +260,36 @@ class Session:
         except Exception:
             pass
 
+    def _turn_changes(self, turn):
+        if not turn:
+            return []
+        try:
+            files = checkpoints.changes(self.cfg, self.id, turn, with_diff=False)
+        except Exception:
+            files = []
+        return [{"type": "changes", "text": "", "turn": turn, "files": files}] if files else []
+
     def _render_list(self, msgs, offset=None):
-        out = []
+        out, turn = [], None
         for j, m in enumerate(msgs):
             i = None if offset is None else j + offset
             extra = {} if i is None else {"idx": i}
             r = m.get("role")
+            if m.get("_internal") or m.get("_draft"):
+                continue
+            if m.get("_tool_images"):
+                for im in m.get("images") or []:
+                    out.append({"type": "tool_image", "text": im.get("name"), "url": self.sign(im["path"])})
+                continue
             if r == "user":
-                txt = str(m.get("content", ""))
+                if m.get("_turn"):
+                    out += self._turn_changes(turn)
+                    turn = m["_turn"]
+                txt = str(m.get("_text", m.get("content", "")))
                 if m.get("_summary") or txt.startswith("[Conversation summary"):
                     out.append({"type": "notice", "text": "↪ earlier messages were summarised for the model to save context"})
                     continue
-                out.append({"type": "user", "text": self._clip(txt), **extra})
+                out.append({"type": "user", "text": self._clip(txt), "files": self.files_view(m.get("_files")), **extra})
             elif r == "assistant":
                 calls = m.get("tool_calls") or []
                 if m.get("content"):
@@ -259,6 +305,8 @@ class Session:
                 out.append({"type": "tool_result", "text": t[:1500],
                             "id": m.get("tool_call_id"),
                             "ok": not t.startswith("ERROR"), **extra})
+        if not self.busy:
+            out += self._turn_changes(turn)
         return out
 
     def render(self):
@@ -287,12 +335,13 @@ class Session:
     def stop(self):
         self.cancel.set()
         try:
-            _shell.kill_all()
+            _shell.kill_all(self.cancel)
         except Exception:
             pass
         for rec in list(self.approvals.values()):
             rec["allow"] = False
             rec["event"].set()
+        self.inbox.clear()
         with self.cond:
             self.cond.notify_all()
 
@@ -303,9 +352,38 @@ class App:
         self.sessions = {}
         self.lock = threading.Lock()
         self.mcp_lock = threading.RLock()
-        self.stt_lock = threading.Lock()
-        self.stt_session = None
+        self.previews = {}             # token -> folder Path, or (html, mime)
         self.gateway = None            # set by serve() when the gateway is running
+
+    # ---- links that need no cookie lookup but cannot be forged
+    def sign(self, path) -> str:
+        path = str(path)
+        sig = hmac.new(self.token.encode(), path.encode(), hashlib.sha256).hexdigest()[:32]
+        return f"/api/media?p={quote(path)}&s={sig}"
+
+    def preview(self, path=None, content=None, kind="html") -> str:
+        """Publish a page for the sandboxed preview frame and return its URL."""
+        tok = secrets.token_urlsafe(18)
+        while len(self.previews) > 60:
+            self.previews.pop(next(iter(self.previews)))
+        if path is not None:
+            p = Path(path)
+            for k, v in self.previews.items():          # reuse, so reload keeps its address
+                if v == p.parent:
+                    return f"/preview/{k}/{quote(p.name)}"
+            self.previews[tok] = p.parent
+            return f"/preview/{tok}/{quote(p.name)}"
+        if kind == "svg":
+            content = f"<!doctype html><meta charset=utf-8><style>body{{margin:0;display:grid;place-items:center;min-height:100vh;background:#fff}}svg{{max-width:96vw;max-height:96vh}}</style>{content}"
+        elif kind == "mermaid":
+            safe = content.replace("&", "&amp;").replace("<", "&lt;")
+            content = ("<!doctype html><meta charset=utf-8><style>body{margin:0;padding:24px;background:#fff;font:14px system-ui}"
+                       "pre{text-align:center}</style><pre class=mermaid>" + safe + "</pre><script type=module>"
+                       "try{const m=(await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')).default;"
+                       "m.initialize({startOnLoad:false});await m.run()}catch(e){document.body.insertAdjacentHTML('afterbegin',"
+                       "'<p>The diagram could not be drawn. It needs an internet connection, and valid Mermaid text.</p>')}</script>")
+        self.previews[tok] = (content, "text/html; charset=utf-8")
+        return f"/preview/{tok}/"
 
     def session(self, sid, create=True):
         if not SID_RE.match(sid or ""):
@@ -323,6 +401,7 @@ class App:
                 elif not create:
                     raise KeyError(sid)
                 s = self.sessions[sid] = Session(self.cfg, sid, hist)
+                s.sign = self.sign
             s.touched = time.time()
             return s
 
@@ -339,7 +418,7 @@ class App:
                     s.save()
         return new_ws
 
-    def run_chat(self, sess, text):
+    def run_chat(self, sess, text, message=None):
         def ask(action, tool_name=None):
             if sess.auto:
                 return True
@@ -363,10 +442,33 @@ class App:
             sess.emit("approval_done", "", id=aid, allow=bool(rec["allow"]))
             return bool(rec["allow"])
 
+        def ask_question(question, options, multi):
+            aid = secrets.token_hex(4)
+            rec = {"action": question, "event": threading.Event(), "allow": False, "remember": False,
+                   "tool": None, "options": options, "multi": multi, "answer": None, "question": True}
+            sess.approvals[aid] = rec
+            sess.emit("question", question, id=aid, options=options, multi=multi)
+            deadline = time.time() + QUESTION_TIMEOUT
+            while time.time() < deadline and not rec["event"].wait(0.25):
+                if sess.cancel.is_set():
+                    break
+            sess.approvals.pop(aid, None)
+            sess.emit("question_done", rec["answer"] or "", id=aid)
+            return rec["answer"]
+
+        def take_inbox():
+            got, sess.inbox[:] = list(sess.inbox), []
+            return got
+
         sess.started_at = time.time()
         sess.stage = "Thinking"
 
+        after_final = []
+
         def _emit_and_track(kind, text="", **extra):
+            if kind == "changes":            # shown under the answer, not above it
+                after_final.append(extra)
+                return
             if kind == "progress":
                 sess.stage = extra.get("title") or text or "Working"
             elif kind == "tool":
@@ -381,15 +483,20 @@ class App:
                     safety.set_approver(lambda action, tool=None: ask(action, tool))
                 except TypeError:
                     safety.set_approver(ask)
+                safety.set_asker(ask_question)
                 try:
                     final = loop.run(self.cfg, sess.history, text,
                                      on_event=_emit_and_track, cancel=sess.cancel,
-                                     session_id=sess.id, on_archive=sess.archive)
+                                     session_id=sess.id, on_archive=sess.archive, message=message,
+                                     mode="plan" if sess.mode == "plan" else "ask",
+                                     effort=sess.effort or None, inbox=take_inbox)
                     final_idx = len(sess.history) - 1 if sess.history else None
                     try:
                         # An [error] result was already shown as an error card.
                         if not str(final).startswith("[error]"):
                             sess.emit("final", final, idx=final_idx)
+                        for x in after_final:
+                            sess.emit("changes", "", **x)
                     except Exception:
                         pass
                 except llm.LLMError as e:
@@ -410,17 +517,49 @@ class App:
             finally:
                 try:
                     safety.set_approver(None)
+                    safety.set_asker(None)
                 except Exception:
                     pass
                 sess.busy = False
                 sess.stage = "idle"
                 sess.save()
+                late = take_inbox()            # typed in the last instant: do not lose it
+                if late and not sess.cancel.is_set():
+                    sess.busy = True
+                    m = late[0]
+                    for extra in late[1:]:
+                        m["content"] += "\n\n" + extra["content"]
+                        m["_text"] = m.get("_text", "") + "\n\n" + extra.get("_text", extra["content"])
+                    sess.emit("user", m.get("_text", m["content"]), idx=len(sess.history), steer=True, files=m.get("_files"))
+                    self.run_chat(sess, m.get("_text", m["content"]), m)
+                    return
                 try:
                     sess.emit("done")
                 except Exception:
                     pass
+                self._auto_title(sess)
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _auto_title(self, sess):
+        """Name a new chat once, with a tiny request. Failures are silent."""
+        if not getattr(self.cfg, "auto_title", False) or sess._title or sess.deleted:
+            return
+        first = next((m for m in sess.history if loop.is_request(m)), None)
+        if first is None:
+            return
+        try:
+            msg, _ = llm.chat_ex(self.cfg, [
+                {"role": "system", "content": "Write a title for a chat, 3 to 6 words, in the language of the message, "
+                                              "sentence case, no quotes, no full stop. Reply with the title only."},
+                {"role": "user", "content": str(first.get("_text") or first["content"])[:1500]}],
+                notify=lambda *_: None, cancel=sess.cancel, effort="low", patience=0)
+            title = " ".join((msg.get("content") or "").split()).strip("\"'.*# ")
+            if 2 < len(title) <= 80:
+                sess.set_title(title)
+                sess.emit("title", title)
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------ MCP
 
@@ -548,8 +687,12 @@ class App:
             "presets": [{"name": k, "base_url": v[0], "model": v[1]} for k, v in PRESETS.items()],
             "auto_approve_env": self.cfg.auto_approve,
             "strict": self.cfg.strict,
+            "reflect": bool(getattr(self.cfg, "reflect", True)),
             "shell_bg_default": _shell.default_background(),
             "model_mode": pm.model_mode,
+            "effort": getattr(self.cfg, "effort", "balanced"),
+            "voice": transcribe.status(self.cfg),
+            "vision": [llm.sees(p["pool"], p["model"]) for p in pools],
             "mcp": self.mcp_state(),
             "mcp_load_errors": list(getattr(self.cfg.mcp, "load_errors", [])) if self.cfg.mcp else [],
         }
@@ -587,15 +730,19 @@ class App:
                 if not title:
                     try:
                         hist = json.loads(f.read_text(encoding="utf-8"))
-                        title = next((str(m.get("content", ""))[:60]
-                                      for m in hist if m.get("role") == "user"), "")
+                        title = next((" ".join(str(m.get("_text") or m.get("content", "")).split())[:60] or "Attached files"
+                                      for m in hist if loop.is_request(m)), "")
                     except Exception:
                         title = ""
                 busy = False
             if not title:
                 continue
             if q and q not in title.lower():
-                continue
+                try:
+                    if q not in f.read_text(encoding="utf-8").lower():
+                        continue
+                except OSError:
+                    continue
             out.append({"id": sid, "title": title, "mtime": int(mtime), "busy": bool(busy)})
             if len(out) >= limit:
                 break
@@ -609,54 +756,10 @@ class App:
             out.append({"name": n, "ok": ok, "kind": kind, "text": text})
         return out
 
-    # ------------------------------------------------------------------ STT
-
-    def stt_status(self):
-        ok, reason = _stt.is_available()
-        return {
-            "ok": ok,
-            "reason": reason,
-            "active": bool(self.stt_session and self.stt_session.is_alive()),
-        }
-
-    def stt_start(self):
-        ok, reason = _stt.is_available()
-        if not ok:
-            raise ValueError(reason)
-        with self.stt_lock:
-            if self.stt_session and self.stt_session.is_alive():
-                return {"ok": True, "already": True}
-            self.stt_session = _stt.LiveSession(_stt._model_dir())
-            try:
-                self.stt_session.start()
-            except Exception as e:
-                self.stt_session = None
-                raise ValueError(f"could not start STT: {e}")
-        return {"ok": True}
-
-    def stt_poll(self, after: float) -> dict:
-        if not self.stt_session:
-            return {"events": [], "next": after, "active": False}
-        events = self.stt_session.drain()
-        out = [e for e in events if e["t"] > after]
-        return {
-            "events": out,
-            "next": max((e["t"] for e in out), default=after),
-            "active": self.stt_session.is_alive(),
-            "error": getattr(self.stt_session, "_error", None),
-        }
-
-    def stt_stop(self):
-        with self.stt_lock:
-            if self.stt_session:
-                self.stt_session.stop()
-                self.stt_session = None
-        return {"ok": True}
-
 
 def make_handler(app):
     class H(BaseHTTPRequestHandler):
-        server_version = "OmniUI/2.3"
+        server_version = "OmniUI/4.0"
         protocol_version = "HTTP/1.1"
 
         def log_message(self, *a):
@@ -672,7 +775,8 @@ def make_handler(app):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            if not any(k == "Cache-Control" for k, _ in extra):
+                self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             for k, v in extra:
                 self.send_header(k, v)
@@ -712,7 +816,7 @@ def make_handler(app):
             if kind == "manifest":
                 body = json.dumps({
                     "name": "Omni Agent", "short_name": "Omni", "start_url": "/", "scope": "/",
-                    "display": "standalone", "background_color": "#0a1116", "theme_color": "#0b7f73",
+                    "display": "standalone", "background_color": "#1c1e26", "theme_color": "#1b1e2b",
                     "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
                               {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
                 }).encode()
@@ -720,8 +824,28 @@ def make_handler(app):
             f = INDEX.parent / name
             if not f.exists():
                 return self._err(404, "not found")
-            ctype = "image/svg+xml" if kind == "svg" else "image/png"
-            return self._send(200, f.read_bytes(), ctype, [("Cache-Control", "public, max-age=86400")])
+            ctype = {"svg": "image/svg+xml", "img": "image/png"}.get(kind, kind)
+            long = ctype.startswith(("image/", "font/")) or "temml" in name
+            return self._send(200, f.read_bytes(), ctype,
+                              [("Cache-Control", "public, max-age=86400" if long else "no-cache")])
+
+        def _preview(self, path):
+            """Files for the sandboxed preview frame. The random token is the permission."""
+            _, _, tok, rel = (path.split("/", 3) + [""])[:4]
+            item = app.previews.get(tok)
+            if item is None:
+                return self._err(404, "this preview has expired; open it again")
+            extra = [("Content-Security-Policy", _PREVIEW_CSP), ("Referrer-Policy", "no-referrer")]
+            if isinstance(item, tuple):
+                return self._send(200, item[0], item[1], extra)
+            p = (item / unquote(rel)).resolve()
+            if item.resolve() not in p.parents or not p.is_file() or safety._is_secret(p, app.cfg.data_dir.resolve()) \
+                    or any(x.startswith(".") for x in p.relative_to(item.resolve()).parts):
+                return self._err(404, "not found")
+            ctype = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+            if ctype.startswith("text/"):
+                ctype += "; charset=utf-8"
+            self._send(200, p.read_bytes(), ctype, extra)
 
         def do_GET(self):
             self._route("GET")
@@ -744,7 +868,10 @@ def make_handler(app):
                     if not self._cookie_ok():
                         return self._send(401, "Open the exact link printed in the terminal when you ran:  omni ui\n",
                                           "text/plain; charset=utf-8")
-                    return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
+                    return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8",
+                                      [("Content-Security-Policy", _CSP), ("Referrer-Policy", "no-referrer")])
+                if method == "GET" and u.path.startswith("/preview/"):
+                    return self._preview(u.path)
                 if method == "GET" and u.path in _STATIC:
                     return self._static(u.path)
                 if not u.path.startswith("/api/"):
@@ -792,7 +919,8 @@ def make_handler(app):
 
         def api_history(self, q):
             s = app.session(q.get("session", ""))
-            pending = [{"id": k, "action": v["action"], "tool": v.get("tool")}
+            pending = [{"id": k, "action": v["action"], "tool": v.get("tool"), "question": bool(v.get("question")),
+                        "options": v.get("options"), "multi": v.get("multi")}
                        for k, v in s.approvals.items()]
             elapsed = int(time.time() - s.started_at) if (s.busy and s.started_at) else 0
             self._send(200, {"items": s.render(), "cursor": s._seq,
@@ -801,7 +929,9 @@ def make_handler(app):
                              "allowed_tools": sorted(s.allowed_tools),
                              "title": s.title(),
                              "elapsed": elapsed,
-                             "stage": s.stage})
+                             "stage": s.stage, "live": s.live,
+                             "mode": "auto" if s.auto else s.mode,
+                             "effort": s.effort or getattr(app.cfg, "effort", "balanced")})
         api_history.method = "GET"
 
         def api_tool_result(self, q):
@@ -825,17 +955,24 @@ def make_handler(app):
         api_sessions.method = "GET"
 
         def api_files(self, q):
-            ws, out = app.cfg.workspace, []
-            for p in sorted(ws.rglob("*")):
-                rel = p.relative_to(ws)
-                if p.is_file() and not any(x.startswith(".") or x in ("__pycache__", "node_modules")
-                                           for x in rel.parts):
-                    st = p.stat()
-                    out.append({"path": rel.as_posix(), "size": st.st_size,
-                                "mtime": int(st.st_mtime)})
-                if len(out) >= 500:
+            from ..tools.files import _prune
+            ws, out, start = app.cfg.workspace, [], time.time()
+            want = q.get("q", "").lower()
+            for root, dirs, files in os.walk(ws):
+                dirs[:] = sorted(d for d in dirs if not _prune(Path(root) / d))
+                for n in sorted(files):
+                    rel = os.path.relpath(os.path.join(root, n), ws).replace(os.sep, "/")
+                    if n.startswith(".") or (want and want not in rel.lower()):
+                        continue
+                    try:
+                        st = os.stat(os.path.join(root, n))
+                    except OSError:
+                        continue
+                    out.append({"path": rel, "size": st.st_size, "mtime": int(st.st_mtime)})
+                if len(out) >= 500 or time.time() - start > 4:   # the workspace may be a whole home folder
                     break
-            self._send(200, out)
+            out.sort(key=lambda f: (f["path"].count("/"), f["path"].lower()))
+            self._send(200, out[:500])
         api_files.method = "GET"
 
         def api_file(self, q):
@@ -850,7 +987,9 @@ def make_handler(app):
             disp = "inline" if inline else "attachment"
             self._send(200, p.read_bytes(), ctype,
                        [("Content-Disposition",
-                         f"{disp}; filename*=UTF-8''{quote(p.name)}")])
+                         f"{disp}; filename*=UTF-8''{quote(p.name)}"),
+                        # A page from the workspace must not run as part of Omni's own UI.
+                        ("Content-Security-Policy", _PREVIEW_CSP)])
         api_file.method = "GET"
 
         # ---- chat
@@ -858,18 +997,58 @@ def make_handler(app):
             b = self._json_body()
             s = app.session(b.get("session", ""))
             text = (b.get("text") or "").strip()
-            if not text:
+            files = self._own_uploads(s, b.get("files"))
+            if not text and not files:
                 raise ValueError("empty message")
-            if s.busy:
+            if s.busy and not b.get("steer"):
                 return self._err(409, "this chat is still working")
             if not app.cfg.providers.items:
                 raise ValueError("No API keys yet - open the Keys panel and add one.")
+            from .. import usercommands
+            msg = media.build_message(app.cfg, text, files)
+            full = usercommands.expand(app.cfg, text)
+            if full != text:
+                msg["content"] = full + msg["content"][len(text):]
+                msg["_text"] = text
+            if s.busy:
+                s.inbox.append(msg)
+                return self._send(200, {"ok": True, "queued": True})
+            if b.get("mode") in ("ask", "plan", "auto"):
+                s.mode, s.auto = b["mode"], b["mode"] == "auto"
+            if b.get("effort") in loop.EFFORTS:
+                s.effort = b["effort"]
             s.cancel.clear()
             s.busy = True
             user_idx = len(s.history)
-            s.emit("user", text, idx=user_idx)
-            app.run_chat(s, text)
-            self._send(200, {"ok": True, "cursor": s._seq, "user_idx": user_idx})
+            s.emit("user", text, idx=user_idx, files=msg.get("_files"))
+            cursor = s._seq
+            app.run_chat(s, text or "See the attached files.", msg)
+            self._send(200, {"ok": True, "cursor": cursor, "user_idx": user_idx})
+
+        def _own_uploads(self, s, files):
+            """Only files this chat really uploaded can be attached by the browser."""
+            out, root = [], (app.cfg.data_dir / "uploads" / s.id).resolve()
+            for f in (files or [])[:20]:
+                p = Path(str((f or {}).get("path") or "")).resolve()
+                if root in p.parents and p.is_file():
+                    out.append({"path": str(p), "name": str(f.get("name") or p.name)[:160]})
+            return out
+
+        def _rerun(self, s, idx, text=None):
+            """Restart the chat from message `idx`, optionally with new words."""
+            old = s.history[idx]
+            files = old.get("_files")
+            text = old.get("_text", old["content"]) if text is None else text
+            msg = media.build_message(app.cfg, text, files) if (files or text != old.get("_text", old["content"])) \
+                else {k: v for k, v in old.items() if k != "_turn"}
+            s.history = s.history[:idx]
+            s.save()
+            s.cancel.clear()
+            s.busy = True
+            s.emit("user", text, idx=idx, files=msg.get("_files"))
+            cursor = s._seq
+            app.run_chat(s, text or "See the attached files.", msg)
+            self._send(200, {"ok": True, "cursor": cursor})
 
         def api_chat_retry(self, q):
             b = self._json_body()
@@ -878,19 +1057,12 @@ def make_handler(app):
                 return self._err(409, "this chat is still working")
             idx = -1
             for i in range(len(s.history) - 1, -1, -1):
-                if s.history[i].get("role") == "user":
+                if loop.is_request(s.history[i]):
                     idx = i
                     break
             if idx == -1:
                 return self._err(400, "nothing to retry")
-            text = s.history[idx]["content"]
-            s.history = s.history[:idx]
-            s.save()
-            s.cancel.clear()
-            s.busy = True
-            s.emit("user", text, idx=idx)
-            app.run_chat(s, text)
-            self._send(200, {"ok": True, "cursor": s._seq})
+            self._rerun(s, idx)
 
         def api_chat_edit(self, q):
             b = self._json_body()
@@ -904,13 +1076,21 @@ def make_handler(app):
                 return self._err(400, "you can only edit user messages")
             if not text:
                 return self._err(400, "empty message")
-            s.history = s.history[:idx]
+            self._rerun(s, idx, text)
+
+        def api_chat_compact(self, q):
+            s = app.session(self._json_body().get("session", ""))
+            if s.busy:
+                return self._err(409, "this chat is still working")
+            from .. import context as _ctx
+            before = _ctx.total_chars(s.history)
+            res = _ctx.compress(app.cfg, s.history, force=True, notify=lambda *_: None)
+            if not res:
+                return self._send(200, {"note": "This chat is still short; there is nothing to summarise."})
+            if res.get("dropped"):
+                s.archive(res["dropped"], res.get("summary", ""))
             s.save()
-            s.cancel.clear()
-            s.busy = True
-            s.emit("user", text, idx=idx)
-            app.run_chat(s, text)
-            self._send(200, {"ok": True, "cursor": s._seq})
+            self._send(200, {"note": f"Summarised: {before // 1000}k characters became {_ctx.total_chars(s.history) // 1000}k."})
 
         def api_stop(self, q):
             s = app.session(self._json_body().get("session", ""))
@@ -951,6 +1131,9 @@ def make_handler(app):
             s.stop()
             s.deleted = True
             app.sessions.pop(sid, None)
+            checkpoints.forget(app.cfg, sid)
+            import shutil
+            shutil.rmtree(app.cfg.data_dir / "uploads" / sid, ignore_errors=True)
             for f in (s.file, s.meta_file, s.archive_file):
                 try:
                     f.unlink()
@@ -1369,27 +1552,129 @@ def make_handler(app):
             key = self._json_body().get("key", "")
             self._send(200, {"provider": detect_provider(key)})
 
-        # ---- STT
-        def api_stt_status(self, q):
-            self._send(200, app.stt_status())
-        api_stt_status.method = "GET"
+        # ---- voice typing
+        def api_voice_status(self, q):
+            self._send(200, transcribe.status(app.cfg))
+        api_voice_status.method = "GET"
 
-        def api_stt_start(self, q):
-            try:
-                self._send(200, app.stt_start())
-            except ValueError as e:
-                self._send(200, {"ok": False, "error": str(e)})
+        def api_transcribe(self, q):
+            data = self._body(transcribe.MAX_AUDIO + 1024)
+            words = {p.stem for p in Path(app.cfg.workspace).glob("*") if p.is_dir()} if q.get("hints") == "1" else set()
+            self._send(200, transcribe.transcribe(app.cfg, data, media.safe_name(q.get("name", "speech.wav")),
+                                                  q.get("lang", ""), ", ".join(sorted(words)[:20])))
 
-        def api_stt_poll(self, q):
-            try:
-                after = float(q.get("after", 0))
-            except ValueError:
-                after = 0.0
-            self._send(200, app.stt_poll(after))
-        api_stt_poll.method = "GET"
+        # ---- attachments, media, previews
+        def api_attach(self, q):
+            sid = q.get("session", "")
+            app.session(sid)
+            data = self._body(MAX_UPLOAD)
+            if not data:
+                raise ValueError("that file is empty")
+            d = app.cfg.data_dir / "uploads" / sid
+            d.mkdir(parents=True, exist_ok=True)
+            name = media.safe_name(q.get("name", "file"))
+            dest, i = d / name, 1
+            while dest.exists():
+                if dest.read_bytes() == data:
+                    break
+                dest = d / f"{Path(name).stem} ({i}){Path(name).suffix}"
+                i += 1
+            dest.write_bytes(data)
+            kind = media.kind_of(dest)
+            self._send(200, {"name": name, "path": str(dest), "kind": kind, "size": len(data),
+                             "url": app.sign(dest)})
 
-        def api_stt_stop(self, q):
-            self._send(200, app.stt_stop())
+        def api_media(self, q):
+            path = q.get("p", "")
+            if not hmac.compare_digest(app.sign(path), f"/api/media?p={quote(path)}&s={q.get('s', '')}"):
+                return self._err(403, "bad link")
+            p = Path(path)
+            if not p.is_file():
+                return self._err(404, "that file is gone")
+            ctype = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+            show = ctype.startswith(("image/", "audio/", "video/")) and "svg" not in ctype or ctype == "application/pdf"
+            self._send(200, p.read_bytes(), ctype, [("Content-Disposition", f"{'inline' if show else 'attachment'}; "
+                                                     f"filename*=UTF-8''{quote(p.name)}")])
+        api_media.method = "GET"
+
+        def api_preview(self, q):
+            b = self._json_body()
+            if b.get("path"):
+                p = Path(b["path"])
+                p = (p if p.is_absolute() else app.cfg.workspace / p).resolve()
+                roots = [app.cfg.workspace, app.cfg.data_dir / "uploads"]
+                if not p.is_file() or not any(r in p.parents for r in roots):
+                    return self._err(404, "only files in the workspace can be previewed")
+                return self._send(200, {"url": app.preview(path=p), "name": p.name, "path": str(p)})
+            content = str(b.get("content") or "")
+            if not content.strip():
+                raise ValueError("nothing to preview")
+            self._send(200, {"url": app.preview(content=content, kind=b.get("kind") or "html")})
+
+        # ---- what changed, and undo
+        def api_changes(self, q):
+            s = app.session(q.get("session", ""))
+            self._send(200, {"files": checkpoints.changes(app.cfg, s.id, q.get("turn", ""))})
+        api_changes.method = "GET"
+
+        def api_changes_revert(self, q):
+            b = self._json_body()
+            s = app.session(b.get("session", ""))
+            if s.busy:
+                return self._err(409, "wait until Omni has finished")
+            res = checkpoints.revert(app.cfg, s.id, str(b.get("turn") or ""), b.get("path") or None, bool(b.get("force")))
+            if res["reverted"] and s.history:
+                s.history.append({"role": "user", "_internal": True, "content":
+                                  "[note] The user undid your changes to: " + ", ".join(res["reverted"])})
+                s.save()
+            self._send(200, res)
+
+        def api_answer(self, q):
+            b = self._json_body()
+            rec = app.session(b.get("session", "")).approvals.get(b.get("id"))
+            if rec and rec.get("question"):
+                rec["answer"] = str(b.get("answer") or "")[:4000]
+                rec["event"].set()
+            self._send(200, {"ok": bool(rec)})
+
+        def api_mode(self, q):
+            b = self._json_body()
+            s = app.session(b.get("session", ""))
+            if b.get("mode") in ("ask", "plan", "auto"):
+                s.mode = b["mode"]
+                s.auto = s.mode == "auto"
+            if b.get("effort") in loop.EFFORTS:
+                s.effort = app.cfg.effort = b["effort"]
+            self._send(200, {"mode": "auto" if s.auto else s.mode, "effort": s.effort or app.cfg.effort})
+
+        def api_model_pick(self, q):
+            b = self._json_body()
+            pm = app.cfg.providers
+            pool = pm.resolve_pool(b.get("pool", ""))
+            if b.get("model"):
+                pm.set_model(pool, b["model"])
+            if pm.pool_names()[0] != pool:
+                pm.use(pool)
+            self._send(200, {"pool": pool, "model": pm.model_of(pool), "vision": llm.sees(pool, pm.model_of(pool))})
+
+        # ---- slash commands
+        def api_commands(self, q):
+            from .. import usercommands
+            from ..tools import skills as _sk
+            rows = [{"name": n, "hint": d, "kind": "command"} for n, d, _ in usercommands.listing(app.cfg)]
+            rows += [{"name": s["name"], "hint": s.get("description") or s.get("title") or "", "kind": "skill"}
+                     for s in _sk._list_files(app.cfg)]
+            self._send(200, {"commands": rows})
+        api_commands.method = "GET"
+
+        def api_command(self, q):
+            line = str(self._json_body().get("line") or "").strip()
+            word = line.lstrip("/").split(" ")[0]
+            if word == "key" and len(line.split()) < 3:
+                return self._err(400, "usage: /key NAME NEW_KEY")
+            if word in ("reset", "exit", "auto"):
+                return self._err(400, f"/{word} is only for the terminal")
+            self._send(200, {"text": commands.handle(app.cfg, line)})
 
         def api_browse(self, q):
             path = q.get("path") or str(app.cfg.workspace)
@@ -1791,8 +2076,8 @@ def serve(cfg, host="127.0.0.1", port=8765, open_browser=True, on_url=None):
         except Exception:
             pass
         try:
-            if getattr(app, "stt_session", None):
-                app.stt_session.stop()
+            from ..tools import browser as _browser
+            _browser.shutdown()
         except Exception:
             pass
         try:

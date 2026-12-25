@@ -99,7 +99,8 @@ class Bot:
     # ---- dispatch
     def handle(self, update: dict):
         msg = update.get("message") or update.get("edited_message")
-        if not msg or not msg.get("text"):
+        media_ = msg and (msg.get("photo") or msg.get("document") or msg.get("voice") or msg.get("audio"))
+        if not msg or not (msg.get("text") or media_):
             return
         chat_id = msg["chat"]["id"]
         user = msg.get("from") or {}
@@ -107,7 +108,7 @@ class Bot:
             self.send(chat_id, f"Not authorised. (your Telegram id: {user.get('id')})")
             logs.warn(f"telegram: rejected user {user.get('id')} @{user.get('username')}")
             return
-        text = msg["text"].strip()
+        text = (msg.get("text") or msg.get("caption") or "").strip()
         chat = self.chats.setdefault(chat_id, Chat())
         cmd = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
         if cmd in ("/yes", "/no", "/approve", "/deny"):
@@ -145,8 +146,39 @@ class Bot:
         if chat.busy.locked():
             self.send(chat_id, "Still working on the previous message. /stop to cancel it.")
             return
-        threading.Thread(target=self._run, args=(chat_id, chat, text), daemon=True,
+        files = []
+        if media_:
+            try:
+                files, spoken = self._fetch(chat_id, msg)
+            except Exception as e:
+                self.send(chat_id, f"I could not get that file: {e}")
+                return
+            if spoken is not None:
+                if not spoken:
+                    self.send(chat_id, "I could not hear any speech in that.")
+                    return
+                self.send(chat_id, f"Heard: {spoken}")
+                text = (text + "\n" + spoken).strip()
+        threading.Thread(target=self._run, args=(chat_id, chat, text, files), daemon=True,
                          name=f"omni-tg-{chat_id}").start()
+
+    def _fetch(self, chat_id, msg):
+        """Download an attachment. Returns (files, transcript or None)."""
+        from . import media, transcribe
+        voice = msg.get("voice") or msg.get("audio")
+        f = voice or msg.get("document") or max(msg["photo"], key=lambda p: p.get("file_size") or p.get("width", 0))
+        info = self.call("getFile", timeout=20, file_id=f["file_id"])
+        with urllib.request.urlopen(f"{API}/file/bot{self.token}/{info['file_path']}", timeout=60) as r:
+            data = r.read(25 * 1024 * 1024)
+        name = media.safe_name(f.get("file_name") or info["file_path"])
+        if voice:
+            name = name.rsplit(".", 1)[0] + ".ogg" if name.endswith(".oga") else name
+            return [], transcribe.transcribe(self.cfg, data, name)["text"]
+        d = self.cfg.data_dir / "uploads" / f"tg{chat_id}"
+        d.mkdir(parents=True, exist_ok=True)
+        p = d / f"{int(time.time())}-{name}"
+        p.write_bytes(data)
+        return [{"path": str(p), "name": name}], None
 
     def _approver(self, chat_id, chat):
         def ask(action, tool=None):
@@ -160,7 +192,7 @@ class Bot:
             return bool(p["ok"]) and not chat.cancel.is_set()
         return ask
 
-    def _run(self, chat_id, chat, text):
+    def _run(self, chat_id, chat, text, files=()):
         with chat.busy:
             chat.cancel.clear()
             if chat.history is None:
@@ -175,7 +207,9 @@ class Bot:
                     stop_typing.wait(4)
             threading.Thread(target=pulse, daemon=True).start()
             try:
-                final = loop.run(self.cfg, chat.history, text, on_event=lambda *a, **k: None,
+                from . import media
+                final = loop.run(self.cfg, chat.history, text or "See the attached file.", on_event=lambda *a, **k: None,
+                                 message=media.build_message(self.cfg, text, files) if files else None,
                                  cancel=chat.cancel, session_id=hashlib.md5(f"tg{chat_id}".encode()).hexdigest()[:16])
             except Exception as e:
                 final = f"[error] {type(e).__name__}: {e}"

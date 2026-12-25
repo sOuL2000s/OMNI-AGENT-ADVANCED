@@ -47,9 +47,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import logs, usage
+from . import logs, usage, textcalls
 
-UA = "omni-agent/3.0"
+UA = "omni-agent/4.0"
 
 
 class LLMError(Exception):
@@ -707,11 +707,145 @@ def _prepare_body(p, model, body):
     return body
 
 
+
+# ---------------------------------------------------------------- images
+# (pool, model) pairs that turned out not to accept pictures / tools / effort.
+NO_VISION = set()
+NO_TOOLS = set()
+NO_EFFORT = set()
+MAX_LIVE_IMAGES = 8           # older pictures are replaced by a short note
+_SEES = re.compile(
+    r"vision|[-_/]vl\b|\bvl[-_\d]|omni|gemini|gemma-?[34]|gpt-4o|gpt-4\.1|gpt-4-turbo|gpt-[5-9]|chatgpt|\bo[134](?:$|-(?!mini))|claude|"
+    r"pixtral|llava|minicpm-v|llama-?4|llama-3\.2-(?:11|90)b|mistral-(?:small-3\.[1-9]|medium-3|large-3)|grok-(?:[4-9]|2-vision)|"
+    r"glm-\d(?:\.\d)?v|qvq|internvl|moondream|kimi-k2\.[5-9]|kimi-vl|nova-(?:lite|pro|premier)|phi-[34].*(?:vision|multimodal)|qwen-?3\.[5-9]", re.I)
+_BLIND = re.compile(
+    r"llama-?3\.[13]|llama-3\.2-[13]b|deepseek|mixtral|codestral|devstral|gpt-3\.5|gpt-oss|o1-mini|o3-mini|qwen-?(?:2\.5|3)?-?coder|"
+    r"qwq|kimi-k2(?!\.)|command-|starcoder|codellama|glm-\d(?:\.\d)?(?:$|-(?:air|flash|plus))|minimax-m|embed|whisper|tts", re.I)
+_VISION_ERR = re.compile(r"image|vision|multi-?modal|image_url|content.{0,40}(?:must be|should be|expected).{0,20}string|"
+                         r"invalid type: sequence, expected a string", re.I)
+_TOOLS_ERR = re.compile(r"(?:does not|doesn't|not) support (?:tool|function)|support tool use|tools? (?:use |calling )?(?:is|are) not (?:supported|available|enabled)|"
+                        r"(?:function|tool) calling (?:is )?not|no endpoints found that support tool", re.I)
+_EFFORT_OK = re.compile(r"gpt-[5-9]|gpt-oss|(?:^|/)o[134]\b|gemini-(?:2\.5|[3-9])|grok-(?:3-mini|[4-9])|qwen-?3|magistral", re.I)
+_bridge_cache: dict = {}
+_bridging = threading.local()
+
+
+def sees(pool, model):
+    """True / False when known, None when it has to be tried."""
+    if (pool, model) in NO_VISION:
+        return False
+    if _SEES.search(model or ""):
+        return True
+    return False if _BLIND.search(model or "") else None
+
+
+def _vision_routes(cfg, skip):
+    pm, out = cfg.providers, []
+    for pool, ps in pm.pools():
+        models = list(pm.model_chain(pool))
+        for p in ps[:1]:
+            models += [m for m in (p.models or []) if _SEES.search(m)
+                       and not re.search(r"embed|image-gen|imagen|audio|tts|live|veo|realtime", m, re.I)][:6]
+        for m in dict.fromkeys(models):
+            if (pool, m) != skip and sees(pool, m):
+                out.append((pool, m))
+    return out
+
+
+def describe_image(cfg, path, name, question="", skip=None, notify=None):
+    """Have another of the user's models look at a picture and put it in words."""
+    from . import media
+    try:
+        url = media.data_url(path)
+        key = (media.digest(path), " ".join(question.split())[:200])
+    except ValueError as e:
+        return f"[image {name}: {e}]"
+    if key in _bridge_cache:
+        return _bridge_cache[key]
+    screen = "screen" in (name or "").lower()
+    ask = ("Another model that cannot see will rely entirely on your description of this image. Be complete and literal.\n"
+           "1. What it is, in one sentence.\n2. ALL text in it, copied exactly, in reading order.\n"
+           "3. Layout, objects, people's visible actions, colours, and for charts or tables every readable value.\n"
+           + ("4. Every clickable or typable control with its label and the pixel coordinates of its centre as (x, y).\n" if screen else "")
+           + (f"5. Anything that helps answer this request: {question[:600]}\n" if question else "")
+           + "State what is unreadable instead of guessing.")
+    pm = cfg.providers
+    for pool, model in _vision_routes(cfg, skip):
+        for p in pm.pick_order(pool, model)[:3]:
+            if pm.health.state(p, model):
+                continue
+            _bridging.on = True
+            try:
+                msg = _attempt(cfg, p, model, {"messages": [{"role": "user", "content": [
+                    {"type": "text", "text": ask}, {"type": "image_url", "image_url": {"url": url}}]}]})
+            except Fail as f:
+                logs.warn(f"vision bridge {p.name}/{model}: {f.msg[:160]}")
+                if f.kind in ("rate", "quota", "auth", "billing"):
+                    pm.health.mark(p, model, f.scope, f.kind, f.cooldown, f.msg)
+                continue
+            finally:
+                _bridging.on = False
+            text = f"[image {name}, described by {model} because the current model cannot see images]\n{msg.get('content') or ''}\n[end of image {name}]"
+            if len(_bridge_cache) > 200:
+                _bridge_cache.pop(next(iter(_bridge_cache)))
+            _bridge_cache[key] = text
+            return text
+    return (f"[image {name}: NOT VISIBLE. The current model cannot see images and no other configured model can. Tell the user "
+            f"plainly that you cannot see it, and that adding a key for a model with vision (a free Gemini key works) fixes this. "
+            f"Do not guess what it shows.]")
+
+
+def _apply_images(cfg, p, model, messages):
+    """Expand `images` into real image parts, or into words for models that cannot see."""
+    idx = [i for i, m in enumerate(messages) if m.get("images")]
+    if not idx:
+        return messages, False
+    from . import media
+    blind = sees(p.pool, model) is False
+    question = next((str(m.get("content"))[:600] for m in reversed(messages)
+                     if m.get("role") == "user" and not str(m.get("content")).startswith("[image")), "")
+    left, out, sent = MAX_LIVE_IMAGES, list(messages), False
+    for i in reversed(idx):
+        m = dict(messages[i])
+        imgs = m.pop("images")
+        text = str(m.get("content") or "")
+        parts, notes = [], []
+        for im in reversed(imgs):
+            if left <= 0:
+                notes.insert(0, f"[older image {im.get('name')} no longer shown; view_image can open {im.get('path')} again]")
+                continue
+            left -= 1
+            if blind:
+                notes.insert(0, describe_image(cfg, im["path"], im.get("name") or "image", question, (p.pool, model)))
+                continue
+            try:
+                parts.insert(0, {"type": "image_url", "image_url": {"url": media.data_url(im["path"])}})
+            except ValueError as e:
+                notes.insert(0, f"[image {im.get('name')}: {e}]")
+        text = "\n".join([text] + notes).strip()
+        if parts:
+            sent = True
+            m["content"] = ([{"type": "text", "text": text}] if text else []) + parts
+        else:
+            m["content"] = text
+        out[i] = m
+    return out, sent
+
 def _attempt_inner(cfg, p, model, base, cancel=None, on_delta=None):
     nudged = False
     stripped_tools = False
-    for _ in range(6):
+    tool_names = [t["function"]["name"] for t in base.get("tools") or []]
+    for _ in range(9):
         body = _prepare_body(p, model, dict(base, model=model))
+        effort = body.pop("_effort", None)
+        body["messages"], has_images = _apply_images(cfg, p, model, body["messages"])
+        as_text = bool(tool_names) and (p.pool, model) in NO_TOOLS
+        if as_text:
+            body["messages"] = textcalls.encode(body["messages"], base["tools"])
+            body.pop("tools", None)
+            body.pop("tool_choice", None)
+        if effort and _EFFORT_OK.search(model or "") and (p.pool, model) not in NO_EFFORT:
+            body["reasoning_effort"] = effort
         if stripped_tools:
             body.pop("tools", None)
             body.pop("tool_choice", None)
@@ -768,6 +902,13 @@ def _attempt_inner(cfg, p, model, base, cancel=None, on_delta=None):
                 choice = data["choices"][0] or {}
                 msg = choice.get("message") or {}
                 finish = (choice.get("finish_reason") or "").lower()
+                if isinstance(msg.get("content"), list):      # some gateways return content parts
+                    msg["content"] = "".join(str(x.get("text") or "") for x in msg["content"] if isinstance(x, dict))
+                _split_thinking(msg)
+                if tool_names and not msg.get("tool_calls") and msg.get("content"):
+                    clean, rescued = textcalls.rescue(msg["content"], tool_names)
+                    if rescued:
+                        msg["content"], msg["tool_calls"] = clean, rescued
                 has_content = bool((msg.get("content") or "").strip())
                 has_calls = bool(msg.get("tool_calls"))
                 if has_content or has_calls:
@@ -804,6 +945,20 @@ def _attempt_inner(cfg, p, model, base, cancel=None, on_delta=None):
                 raise classify(status, text, headers, effective_code=code)
             raise classify(status, text, headers)
 
+        if has_images and status in (400, 404, 415, 422, 500, 501) and _VISION_ERR.search(text) \
+                and not getattr(_bridging, "on", False):
+            logs.notice(f"{p.pool}/{model} does not accept images; describing them with another model instead")
+            NO_VISION.add((p.pool, model))
+            continue
+        if has_images and getattr(_bridging, "on", False) and _VISION_ERR.search(text):
+            NO_VISION.add((p.pool, model))
+        if body.get("tools") and status in (400, 404, 422, 500, 501) and _TOOLS_ERR.search(text):
+            logs.notice(f"{p.pool}/{model} has no native tool calling; using the text protocol")
+            NO_TOOLS.add((p.pool, model))
+            continue
+        if "reasoning_effort" in body and status in (400, 422) and re.search(r"reasoning|effort|thinking", text, re.I):
+            NO_EFFORT.add((p.pool, model))
+            continue
         f = classify(status, text, headers)
         if f.kind == "param":
             with _NO_TEMP_LOCK:
@@ -825,6 +980,17 @@ def _attempt_inner(cfg, p, model, base, cancel=None, on_delta=None):
         # than failing loudly.
         raise f
     raise Fail("fatal", "model keeps rejecting the request parameters", "none", 0)
+
+
+def _split_thinking(msg):
+    """Move <think>...</think> blocks (DeepSeek, Qwen, ...) out of the answer."""
+    c = msg.get("content")
+    if not isinstance(c, str) or "</think" not in c.lower():
+        return
+    m = re.match(r"(?is)\s*(?:<think(?:ing)?>)?(.*?)</think(?:ing)?>\s*", c)
+    if m:
+        msg["reasoning_content"] = (msg.get("reasoning_content") or "") + m.group(1).strip()
+        msg["content"] = c[m.end():]
 
 
 def _attempt(cfg, p, model, base, cancel=None, on_delta=None):
@@ -970,19 +1136,29 @@ def sanitize_messages(messages):
     # system note, ...) into one: some providers insist on alternation.
     clean = []
     for m in out:
-        keep = {k: m[k] for k in ("role", "content", "tool_calls", "tool_call_id", "name") if k in m}
+        keep = {k: m[k] for k in ("role", "content", "tool_calls", "tool_call_id", "name", "images") if k in m}
+        if not keep.get("images"):
+            keep.pop("images", None)
         if (clean and keep.get("role") == "user" and clean[-1].get("role") == "user"
                 and isinstance(clean[-1].get("content"), str)
                 and isinstance(keep.get("content"), str)):
             clean[-1] = dict(clean[-1], content=clean[-1]["content"] + "\n\n" + keep["content"])
+            if keep.get("images"):
+                clean[-1]["images"] = list(clean[-1].get("images") or []) + list(keep["images"])
         else:
             clean.append(keep)
     return clean
 
 
 def chat_ex(cfg, messages, tools=None, notify=None, cancel=None, on_progress=None,
-            task: str | None = None, on_delta=None):
+            task: str | None = None, on_delta=None, effort=None, avoid=None, patience=None):
     """Returns (assistant_message, route).
+
+    `effort` is passed to models that support a reasoning effort setting.
+    `avoid` is a (pool, model) to try last: used to get a second opinion from
+    a different model than the one that wrote the answer.
+    `patience` caps the seconds spent waiting for a busy key. Optional calls
+    (fact-check, review, titles) pass it so they can never hold up an answer.
 
     `task` is a coarse bucket (chat, code-edit, code-read, shell, file-ops,
     research, office). When given, pick_order uses it to pre-route to the
@@ -1002,6 +1178,8 @@ def chat_ex(cfg, messages, tools=None, notify=None, cancel=None, on_progress=Non
     if tools:
         base["tools"] = tools
         base["tool_choice"] = "auto"
+    if effort:
+        base["_effort"] = effort
 
     backoff = BACKOFF_MIN
     waited_notice = False
@@ -1022,6 +1200,8 @@ def chat_ex(cfg, messages, tools=None, notify=None, cancel=None, on_progress=Non
             raise LLMError("No provider configured. Add keys in the UI or:  /add openrouter YOUR_KEY", kind="config")
         log = []
         attempted_model_refresh = set()
+        if avoid and len(pools) > 1:
+            pools = sorted(pools, key=lambda x: x[0] == avoid[0])
 
         # Set by structural-error branches below to break out of the
         # nested for-loops cleanly. `None` = keep trying.
@@ -1029,8 +1209,12 @@ def chat_ex(cfg, messages, tools=None, notify=None, cancel=None, on_progress=Non
 
         for pi, (pool, _) in enumerate(pools):
             if broke_out:
-                break
+                # One service rejected the request. Another may accept it (different
+                # context window, schema rules ...), so try the next pool first.
+                broke_out = False
             chain = pm.model_chain(pool)
+            if avoid and avoid[0] == pool:
+                chain = sorted(chain, key=lambda m: m == avoid[1])
             for mi, model in enumerate(chain):
                 if broke_out:
                     break
@@ -1195,6 +1379,7 @@ def chat_ex(cfg, messages, tools=None, notify=None, cancel=None, on_progress=Non
                     # a structural error is unrecoverable).
                     if broke_out:
                         break
+                    structural_error = None
                     pm.health.ok(p)
                     pm.note_used(pool, p.name)
                     reason = "primary" if (pi == 0 and mi == 0) else \
@@ -1205,15 +1390,19 @@ def chat_ex(cfg, messages, tools=None, notify=None, cancel=None, on_progress=Non
                         notify(f"using fallback {p.name} / {model}")
                     return msg, route
 
-        if broke_out:
-            # A structural error was detected. Skip the wait-and-retry
-            # block — we're about to raise it.
+        if structural_error is not None:
+            # Every pool rejected the request itself. Waiting cannot help.
             break
 
         # ---- nothing worked this round. Wait and try again (forever).
         waits = [e[5] for e in log if e[3] in pm.health.TRANSIENT and isinstance(e[5], (int, float)) and e[5] > 0]
         wait_s = min(waits) + 0.5 if waits else min(backoff, BACKOFF_MAX)
         wait_s = max(1.0, wait_s)
+
+        if patience is not None:
+            if wait_s > patience:
+                raise LLMError("every key is busy", kind="busy")
+            patience -= wait_s
 
         # Backend log gets the details. The UI gets a single soft line
         # via notify() at most once every SOFT_NOTIFY_INTERVAL seconds.
@@ -1428,7 +1617,7 @@ def verify(cfg, messages, final_answer):
     )
     msgs = list(trimmed) + [{"role": "user", "content": prompt}]
     try:
-        msg, _ = chat_ex(cfg, msgs, tools=None)
+        msg, _ = chat_ex(cfg, msgs, tools=None, patience=0, notify=lambda *_: None)
         txt = (msg.get("content") or "").strip()
         m = re.search(r"\{.*\}", txt, re.S)
         if not m:

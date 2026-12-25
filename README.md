@@ -14,7 +14,54 @@ tools without you writing a line of code.
 
 ---
 
-## 0. What's new in 3.0 — Hermes-style harness + built-in OmniRoute-style gateway
+## 0. What's new in 4.0
+
+**It can see.** Attach, paste or drop images, PDFs, Office files, code or audio. Images go to the model as real pixels.
+If the current model cannot see, Omni has another of your models describe the picture (a free Gemini key is enough), and if
+none can, it says so instead of guessing. The agent can also look at files itself (`view_image`, `read_pdf`).
+
+**It can use a computer.**
+- `browser` drives the Chrome, Edge or Brave you already have: open, read, click, type, choose, scroll, screenshot. It has its own
+  profile, so sign in once in its window and it stays signed in. It never types passwords; it asks you to.
+- `computer` sees the screen and uses the mouse and keyboard for desktop apps. Every action returns a new screenshot. Push the mouse
+  into a screen corner to abort. On macOS, allow Screen Recording and Accessibility for the app that runs Omni.
+
+**Voice typing with no model download.** Click the microphone or press Alt+V. Speech goes to Groq (`whisper-large-v3`), OpenAI or
+Gemini, whichever key you already have; Chrome and Edge show the words live while you talk. Without such a key the browser's own
+recognition is used. The microphone needs `http://localhost` or an https address (a browser rule).
+
+**Weaker models do better work.**
+- Tool calls written as plain text are recognised, and models with no tool support get a text protocol automatically.
+- Wrong tool names, argument names and types are repaired. `edit_file` tolerates indentation drift and shows the closest match on a miss.
+- Every written `.py`, `.js`, `.json` or `.toml` file is syntax-checked on the spot.
+- If a model announces a step instead of doing it, leaves its plan unfinished, or never runs code it changed, it is sent back.
+- **Effort**: Quick, Standard, Thorough, Maximum. Thorough and Maximum have a second pass (by a different model if you have one) review
+  the work against your request before you see it. This uses more quota.
+
+**You stay in control.**
+- Permissions: *Ask first*, *Plan first* (looks, changes nothing, proposes a plan) or *Don't ask*.
+- After each task: which files changed, a line-by-line diff, and Undo. This covers Omni's file and Office tools, not files changed by
+  shell commands or scripts.
+- Send more messages while it works; it takes them into account at the next step. It can also ask you a question with options.
+- Live previews of pages, SVG, Mermaid, PDFs and Markdown in a side panel, isolated from Omni itself.
+- `/` for commands and skills, `@` for files, Ctrl+K for everything else.
+
+**Extend it**
+- `.omni/commands/review.md` becomes `/review` (`$ARGUMENTS`, `$1` ... are filled in; `.claude/commands` works too).
+- `data/hooks.json` runs your own command around tool calls. For `PreToolUse`, exit code 2 blocks the call:
+  `{"PreToolUse": [{"matcher": "run_shell", "command": "python guard.py"}], "PostToolUse": [], "Stop": []}`
+- With more than 24 connector tools, they are found on demand (`tool_search`) so small models are not swamped.
+
+**Fixed in 4.0**
+- Stopping a background job on Linux or macOS could kill Omni itself.
+- Stop and timeouts did not work while a command printed nothing; stopping one chat killed commands of other chats.
+- Live command output never appeared in the web UI. Ctrl+K did two things at once. Editing or retrying left the old answer on screen.
+- HTML files opened from the workspace ran with full access to Omni's API. They are sandboxed now.
+- A scheduled job that needed approval waited forever on the terminal. It is refused now, unless auto-approve is on.
+- The curl search fallback always crashed. The Files list scanned the whole home folder. Files were rewritten with Windows line endings.
+- One service rejecting a request ended the task even when another service would have accepted it.
+
+### Earlier: 3.0, the Hermes-style harness and the gateway
 
 **One product, two halves.** `omni ui` now starts the web harness *and* a local gateway
 (default `http://localhost:20128/v1`, the same port OmniRoute uses). Keys you add in the UI
@@ -154,7 +201,7 @@ macOS builds are not notarized, so Gatekeeper needs the `xattr` command once. Th
 | **Full filesystem access** | Reads and writes *anywhere on your PC*, with a confirmation prompt outside the workspace. A filesystem root (`/`, `C:\`) is refused as a workspace because it would silently disable this guard. |
 | **Word / Excel / PowerPoint** | Edits `.docx`, `.xlsx`, `.pptx` while preserving formatting. |
 | **Shell** | Runs commands in a shell, with a blocklist for catastrophic ones (`rm -rf /`, `mkfs`, fork bombs). It is a **speed bump, not a guard** — approval prompts are the real protection. |
-| **Background shells** | A header toggle (or `/bgauto on`) makes every `run_shell` call detach by default — dev servers survive Stop. |
+| **Background shells** | A switch in Settings, Behaviour (or `/bgauto on`) makes every `run_shell` call detach by default — dev servers survive Stop. |
 | **Web fetch** | Reads any URL, strips HTML, returns plain text. Fast (`urllib`) by default. Set `AGENT_BROWSER=selenium` to render JavaScript pages with a headless Chrome (source installs only — see §9.3). |
 | **Long-term memory** | Save facts, preferences, notes; they come back in every future session. |
 | **Preference mining** | "always", "never", "from now on", "I prefer", "remember that…", "use X instead" are auto-extracted into facts and injected into every prompt. Deterministic, no extra LLM call. |
@@ -184,8 +231,8 @@ If someone gave you a `omni.dist` folder or a single `omni.exe`:
 2. Double-click `omni.exe`.
 3. A small launcher window opens with two buttons: **Terminal chat** and **Web UI**.
 4. Click **Web UI**. Your browser opens.
-5. Click **Keys & models** (top right) → **Add a service** → pick a preset (e.g. `gemini`) → paste your API key → click **Add**.
-6. Click **Test one** to confirm the key works. The dot next to the key turns green.
+5. Click **Settings**, then **Models and keys** → paste your API key → click **Add key**. Omni recognises the service from the key.
+6. Click **Test one** to confirm the key works.
 7. Close the panel. Start chatting.
 
 **macOS / Linux**
@@ -254,7 +301,7 @@ You need at least one. All of these have a **free tier** (or free models):
 - **Privacy note:** free-tier prompts may be used by Google for training.
   Don't send confidential data through free Gemini keys.
 - **What Omni does with it:** auto-detects the provider as `gemini`, pulls the
-  model list, and defaults to `gemini-2.5-flash`.
+  model list, and picks the newest Flash model.
 
 ### OpenRouter — the "everything" aggregator
 
@@ -276,7 +323,7 @@ You need at least one. All of these have a **free tier** (or free models):
 
 - **OpenAI:** https://platform.openai.com/api-keys, key `sk-proj-...` or `sk-...`
 - **Anthropic:** https://console.anthropic.com/settings/keys, key `sk-ant-...`
-- **What Omni does:** auto-detects, defaults to `gpt-4o` / `claude-sonnet-4-5`.
+- **What Omni does:** auto-detects, defaults to `gpt-4o` / `claude-sonnet-5-6` (or the newest of the family your key offers).
 
 ### Ollama / LM Studio — local, private, free
 
@@ -408,221 +455,35 @@ it from version control.
 
 ## 6. The web UI, in detail
 
-The web UI is Omni's primary interface. Everything you can do in the terminal
-you can do here, plus file uploads, a live keys panel, and full MCP
-management.
+**Sidebar.** New chat, Files, Schedules, chat search (titles and contents), your chats, and background jobs while any are running.
 
-### 6.1 Layout
+**Message box.** From left to right: attach files, permissions, effort, model, voice typing, send. While Omni works the button becomes
+Stop; type something and you can send it without stopping. Paste a path such as `C:\data\a.csv` to point at a file without copying it.
 
-```
-┌───────────┬──────────────────────────────────────────┬──────────────┐
-│           │  workspace chip    answering: gemini ·   │              │
-│  + New    │                    gemini-2.5-flash     │  Keys &      │
-│  chat     │     strict  auto-approve  bg-shell       │  models      │
-│           ├──────────────────────────────────────────┤              │
-│  session  │                                          │  Rotation    │
-│  list     │  Chat messages and tool cards appear      │  ────────    │
-│  (scroll) │  here                                    │  gemini  ★   │
-│           │                                          │  [model]     │
-│  shell    │                                          │  [fallback]  │
-│  jobs     │                                          │  keys...     │
-│  (scroll) ├──────────────────────────────────────────┤              │
-│           │  📎  [type here…]           Send / Stop   │  Files       │
-└───────────┴──────────────────────────────────────────┴──────────────┘
-```
+**Conversation.** Each task shows a plan, then a trace of what was done in plain words. Click a step for its input and output. Steps
+fold away when the work is done. Under an answer: copy, try again, read aloud, delete. Under your own message: edit and resend.
 
-- **Left sidebar** — `+ New chat`, a **Search chats…** box, then two
-  independently scrollable sections:
-  - **Shell jobs** — every detached `run_shell` process. Shows command, a
-    ● running / ○ exited dot, and a `stop` button. Live-refreshed every 5
-    seconds.
-  - **Recent** — chat sessions. `✎` renames, `✕` deletes, `●` marks a chat
-    that's still working. Long titles end in `…`.
-- **Header** — workspace chip (click to browse your PC and change the root),
-  a chip showing which pool/model answered last (click for the full route:
-  pool · key · model · reason), and the **strict** / **auto-approve** /
-  **bg-shell** toggle group, then the **Keys & models** button.
-- **Center** — the conversation. Tool calls show as collapsible cards. Shell
-  commands and outside-workspace writes pop up an Allow/Deny dialog.
-- **Right panel** — Keys (default), MCP, Files. Opens with the **Keys &
-  models** button or the three tabs.
+**Approvals and questions** appear above the message box. *Always allow in this chat* covers that one tool until you restart Omni.
 
-### 6.2 The header toggles
+**Preview panel.** Click a file name in an answer, a changed file, or *Preview* on an HTML, SVG or Mermaid block. Drag its edge to
+resize. Mermaid needs an internet connection.
 
-- **strict** (on by default) — after a tool-using answer, a second model call
-  checks every factual claim against the tool outputs. Unverified ones are
-  flagged. Costs a small amount of extra tokens per answer.
-- **auto-approve** (off by default) — skips all Allow/Deny dialogs. **Only
-  enable in a workspace you trust.** A red banner reminds you when it's on.
-- **bg-shell** (off by default) — makes every `run_shell` call start as a
-  **detached background job**. It returns immediately with a job id and the
-  process keeps running even after you press Stop. Useful for dev servers
-  (`npm run dev`, `uvicorn`, `flask run`, `dotnet watch`). Individual calls
-  can override it by passing `background=false`, and the model's system
-  prompt still tells it to use `background=true` for servers regardless of
-  the global setting. See §6.3 for the escape hatches.
+**Header.** The chat title (click to rename), the working folder (click to change), and how much of the chat's working memory is used.
 
-Each toggle is a pill you can click; state is kept per-process (bg-shell) or
-per-session (strict, auto-approve) — see §8.7 for why.
+**Settings.** Models and keys, Voice, Behaviour (appearance, notifications, fact-checking, background commands, learning), Memory,
+Skills, Connectors (MCP), Schedules, Gateway, Activity, and the Log.
 
-### 6.3 Chat
+| Shortcut | Does |
+|---|---|
+| Enter / Shift+Enter | send / new line |
+| `/` and `@` | commands and skills / files |
+| Alt+V | start or finish voice typing |
+| Ctrl+K | search commands and chats |
+| Ctrl+Shift+O | new chat |
+| Esc | close what is open, or stop the task |
 
-Type in the box, press Enter (Shift+Enter for a newline). Everything else is
-automatic:
-
-- The model decides to call a tool (e.g. `read_file`). You see a card with the
-  tool name and arguments. Expand it to see the raw arguments.
-- The tool runs. The card gets a green dot (success) or red dot (error), and
-  the output appears inside it. Long-running shell commands stream their output
-  as it happens (coalesced to ~10 updates/sec so the UI stays responsive).
-- The model continues with the result. You see its reasoning as a dimmed
-  "working" message, then the final answer.
-- If the model switched keys or models mid-answer (because of a quota hit),
-  you see an amber `↪ using fallback …` notice, and the progress card shows
-  which key is being retried and why (humanized: "gemini-3 (gemini-2.5-flash)
-  rate-limited").
-- If strict mode is on and the answer contains claims the model didn't
-  actually verify with a tool, an amber `⚠ Unverified claim(s)…` banner
-  appears under the answer.
-- If all keys fail, the error note has a **Retry** button so you don't have to
-  retype the prompt.
-
-Every message has **Copy** (and **Retry** on assistant/final answers); user
-messages also have **Edit** and **Delete**. The user bubble is rendered with
-its history index immediately, so Edit/Delete work before the run finishes.
-
-### 6.4 The **Keys & models** panel
-
-**Rotation card** — choose `round_robin` (spread calls over all keys) or
-`failover` (always start with the first key, use the rest only when it fails).
-See [§8](#8-how-keys-pools-models-and-failover-work).
-
-**Models card** — a single **↻ Refresh all model lists** button. It pings
-every provider with every key and re-populates the dropdowns. Only needed if a
-provider added new models since you last used it.
-
-**One card per service** (pool):
-
-- **Header** — pool name, badges showing ready / cooling / invalid key counts,
-  and ▲▼ buttons to change the pool's priority relative to other pools.
-- **Base URL** — the service endpoint.
-- **Model row** — the pool's default model (used when a key has no override),
-  an **Apply** button (changes the model for all keys of the pool at once),
-  and a **List…** button (fetches the live model list). The model field is a
-  **typeable** `<input list>` — Gemini and OpenRouter list 100+ models, so a
-  native dropdown would be unusable. Type to filter.
-- **Fallback row** — comma-separated list of models to try when the chosen
-  one hits a quota. **Quotas are per model** — if `gemini-2.5-pro` is used up,
-  `gemini-2.5-flash-lite` on the *same key* still works. Set one or two.
-- **Key list** — every key with a health dot, its masked form, its stats, a
-  **typeable model box per key** (choose a different model for a specific
-  key), a ↻ button to refresh that one key's models, a **test** button, and
-  ✕ to remove it.
-- **Add keys to <pool>** — paste more keys, one per line. A paste-in-progress
-  survives re-renders of the panel.
-- **Test one / Test all** — real API calls. Shows which keys work.
-- **Reset cooldowns** — clears health state for the pool.
-- **Remove service** — deletes the pool and all its keys.
-
-**Add a service card** — the fast path. Pick a preset (`gemini`, `openrouter`,
-`openai`, `groq`, `deepseek`, `anthropic`, `ollama`, or *Custom*), paste one or
-more keys, click **Add**. Omni detects the provider from the key format if you
-leave the name blank, fetches the model list, and picks a sensible default.
-When there are no pools yet, this card is shown **at the top** of the panel so
-a first-time user lands directly on it.
-
-### 6.5 The **Files** panel
-
-- **Upload…** or drag-and-drop files (onto the chat area or the composer) to
-  upload them into the workspace. Files larger than 2 MB show upload progress.
-- The list shows every file in the workspace with size and a download link.
-- Uploaded files appear in the chat box as `[file in workspace: name.docx]`
-  so you can immediately ask Omni to work on them.
-- **Pasting or dropping more than ~20 KB of text** is intercepted and uploaded
-  as a file (`pasted-<timestamp>.txt`) so the chat box stays responsive and
-  the model doesn't choke on a 500 KB prompt.
-- **Referencing a local file by path** — paste an absolute path
-  (`C:\Users\me\Documents\report.docx`, `/Users/me/Desktop/screenshot.png`,
-  or a `file:///…` URL copied from Finder) and it is inserted into the message
-  as `[local file: <path>]`. The file is **not uploaded**. The model reads it
-  directly with `read_file` / `docx_read` / `xlsx_read` / `pptx_read`, and the
-  usual approval prompt fires if the path is outside the workspace.
-- **Dropping a file from the OS** into the composer is treated the same way:
-  the browser hides the real path, so you get a one-time hint to paste the
-  path instead. Click **📎** to upload a file into the workspace explicitly.
-
-### 6.6 The workspace picker
-
-Click the **workspace chip** in the header. A modal opens showing your whole
-PC:
-
-- **⬆ Up** to go to the parent directory; **←** to go back to the previous
-  location.
-- **📂 Browse…** opens the OS folder picker on the **server's** machine (the
-  only reliable way to get a native dialog for a path on the server's
-  filesystem from a browser). If the server has no display, this returns 501
-  and you type the path instead.
-- **Drive buttons** on Windows to jump between `C:\`, `D:\`, etc.
-- **Filter…** to search the current folder; tick **deep search** to search
-  recursively (prunes `node_modules`, `__pycache__`, `.git`, `.venv` and stops
-  after 200 hits so it never hangs on `C:\`).
-- Click a folder to enter it, **Use this folder** to make it Omni's new root.
-  A **confirmation dialog** warns you that files under the new folder will be
-  treated as "inside" and won't prompt for approval. The picker refuses a
-  filesystem root (`/`, `C:\`) because that would disable the
-  outside-workspace approval guard. `data/` (and its parents) may be chosen,
-  but `data/providers.json`, `data/state.json` and `data/memory.jsonl` are
-  always refused by the file tools so the agent cannot read its own keys.
-- **Recent folders** are remembered per browser so you can jump back quickly.
-
-### 6.7 The **MCP** panel
-
-The MCP tab has three sections:
-
-1. **Installed servers** — one card per configured server. The card shows
-   status (● running / ○ stopped), tool count, transport (stdio / http), the
-   command or URL, the tool names, and any error from the last start attempt.
-   - **Start / Stop** — toggles the subprocess (or the HTTP client).
-   - **Restart** — stops and starts again with the same config.
-   - **Delete** — removes the entry from `data/mcp.json`, stops the process,
-     and unregisters its tools.
-   - **▲ Edit** — expands an inline form to rename, change the command, args,
-     URL, env vars, or HTTP headers, then **Save & restart**. The update path
-     is stop → delete → add, so a broken config can't wedge the running one.
-
-2. **Add an MCP server** — a full form with:
-   - **Name**, **Command**, **Args** for a local stdio server.
-   - **URL** for a remote Streamable-HTTP server. Leave the command blank
-     and only the URL is used; the transport is inferred.
-   - **Environment variables** — one `KEY=VALUE` per line. Values can contain
-     `=` — the split is on the first `=`.
-   - **HTTP headers** — one `Header: value` per line, for remote servers that
-     need `Authorization: Bearer …`.
-
-3. **Browse the official registry** — the live catalog from
-   `registry.modelcontextprotocol.io`. Each row shows the server's **title,
-   canonical name, description, runtime badge** (`npx` / `uvx` / `docker` /
-   `http`), its **categories**, and its **required environment variables**
-   (badged with `*`). Clicking a row **autofills** the Add form above:
-   - For npm/pypi/docker packages: command (`npx` / `uvx` / `docker`), args,
-     and env var names as `KEY=` so you know what to fill in.
-   - For remote entries: the URL, and the transport switches to HTTP.
-   - **↻ Refresh catalog** forces a re-fetch (it's cached for 1 hour).
-   - Search matches name, title, description, categories, and runtime.
-
-The registry endpoint never returns a 500 to the UI — a network failure
-returns `{servers: [], error: "..."}` so the panel shows a hint and the
-"Add an MCP server" form still works.
-
-### 6.8 Strict mode and auto-approve toggles
-
-- **strict** (on by default) — after a tool-using answer, a second model call
-  checks every factual claim against the tool outputs. Unverified ones are
-  flagged. Costs a small amount of extra tokens per answer. Turn it off for
-  speed, on for accuracy. See [§12](#12-reducing-hallucination-strict-mode).
-- **auto-approve** (off by default) — skips all Allow/Deny dialogs. **Only
-  enable in a workspace you trust.** See [§11](#11-safety-model).
-- **bg-shell** (off by default) — detach every shell call. See §6.2.
+**Slash commands in the web UI:** `/new`, `/plan`, `/ask`, `/compact`, `/model`, `/export`, `/files`, `/settings`, plus the terminal
+commands from section 7.1.
 
 ---
 
@@ -973,7 +834,7 @@ Values already exported in your shell take precedence (the loader uses
 | `AGENT_ALLOW_OUTSIDE` | `1` | `1` = allow read/write anywhere on the PC (still asks for approval). |
 | `AGENT_AUTO_APPROVE` | `0` | `1` = skip all prompts. **Dangerous.** See §11. |
 | `AGENT_STRICT` | `1` | `1` = verify factual claims in answers (see §12). |
-| `AGENT_SHELL_BG` | `0` | `1` = every `run_shell` call detaches in the background by default, same as the header toggle. Requires the patch in §6.2. |
+| `AGENT_SHELL_BG` | `0` | `1` = every `run_shell` call detaches in the background by default, same as the switch in Settings, Behaviour. |
 | `AGENT_MAX_TURNS` | `60` | Max tool-call rounds per task. |
 | `AGENT_TEMPERATURE` | `0.2` | Model temperature. Lower = less creative, more factual. |
 | `AGENT_TIMEOUT` | `180` | Seconds per HTTP call to the LLM. |
@@ -1067,6 +928,15 @@ with `AGENT_UI_TOKEN` set to a long random string.
 
 ---
 
+### 11.6 Browser and desktop control
+
+Opening and reading pages needs no approval; clicking, typing and every desktop action do, unless you allow the tool for the chat.
+A web page can contain text that tries to instruct the agent. Omni tells the model to treat page text as data, which lowers the risk
+but does not remove it. Do not leave *Don't ask* on while it browses sites you do not trust, or in a browser profile that is signed
+in to your bank or mail.
+
+---
+
 ## 12. Reducing hallucination (strict mode)
 
 No prompt can eliminate hallucination — that's a property of the model, not
@@ -1096,7 +966,7 @@ Unverified claims appear as an amber **⚠ Unverified claim(s)** banner under
 the answer. The answer still shows; you just get the warning.
 
 Costs: one extra LLM call per tool-using answer (roughly +20% tokens on
-average). Turn it off in the header toggle if you're optimizing cost or speed.
+average). Turn it off in Settings, Behaviour if you're optimizing cost or speed.
 
 ### 12.3 Practical tips
 
@@ -1321,7 +1191,7 @@ All keys/providers failed:
 ```
 
 Fixes:
-1. Open **Keys & models** → **Test all**.
+1. Open **Models and keys** → **Test all**.
 2. If a key shows `INVALID KEY`, replace it.
 3. If a pool shows `daily quota used`, add fallback models or more keys from
    other Google projects.
@@ -1340,7 +1210,7 @@ restart. `data/` and its parents are allowed; the credential files inside
 
 ### "Model not available / 404"
 
-The chosen model doesn't exist for that service. Open **Keys & models**,
+The chosen model doesn't exist for that service. Open **Models and keys**,
 click **List…** next to the pool's model, pick one from the dropdown, click
 **Apply**. A ⚠ appears next to the model box when the current model isn't in
 the service's list.
@@ -1391,16 +1261,10 @@ The verifier is conservative. Two options:
 1. Turn **strict** off in the header for that session.
 2. Use a stronger model — small models often "verify" their own mistakes.
 
-### The sidebar is too small to see all my chats
-
-The **Recent** section is its own scroll area — mousewheel over it. If you
-have dozens of chats, type in the **Search chats…** box. On narrow windows,
-tap ☰ (top-left) to open the sidebar as an overlay.
-
 ### bg-shell is on and now every command returns "background job …"
 
 That's the point. Either:
-- Turn it off (header toggle or `/bgauto off`), or
+- Turn it off (Settings, Behaviour, or `/bgauto off`), or
 - Ask the model for output with **tail_background(job_id="…")** — every
   background job returns its id.
 
@@ -1570,6 +1434,9 @@ and change anything. That's a feature.
 ---
 
 ## Credits and license
+
+Bundled: Temml (MIT), Schibsted Grotesk and IBM Plex Mono (SIL Open Font License). Texts are in `licenses/`.
+
 
 Omni Agent is a personal project. Use it, modify it, ship it. No warranty,
 no support contract. If it breaks, read the code — it's short.

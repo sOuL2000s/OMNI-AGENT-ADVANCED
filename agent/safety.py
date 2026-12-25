@@ -16,7 +16,7 @@ _tl = threading.local()
 # parents) is set as the workspace.
 _SECRET_FILES = {
     "providers.json", "state.json", "memory.jsonl",
-    "mcp.json", "mcp_registry.json", "settings.json", "gateway.json",
+    "mcp.json", "mcp_registry.json", "settings.json", "gateway.json", "hooks.json",
 }
 
 
@@ -28,6 +28,15 @@ def set_approver(fn, auto=None):
     """
     _tl.approver = fn
     _tl.auto = auto
+
+
+def set_asker(fn):
+    """fn(question:str, options:list[str], multi:bool) -> str | None (None = no answer)."""
+    _tl.asker = fn
+
+
+def get_asker():
+    return getattr(_tl, "asker", None)
 
 
 def _call_approver(fn, action, tool):
@@ -90,6 +99,9 @@ def resolve(cfg, path: str, write=False, strict=True) -> Path:
         raise Denied(f"Refusing to touch {p.name}: it holds credentials/state.")
 
     inside = cfg.workspace == p or cfg.workspace in p.parents
+    # Files the person attached, and screenshots Omni took, are fair to read.
+    if not inside and not write and any((data / d) in p.parents for d in ("uploads", "shots")):
+        return p
     if not inside:
         if not cfg.allow_outside:
             raise Denied(
@@ -99,6 +111,9 @@ def resolve(cfg, path: str, write=False, strict=True) -> Path:
         if strict:
             confirm(cfg, f"{'WRITE to' if write else 'Read'} outside workspace: {p}",
                     tool="write_file" if write else "read_file")
+    if write:
+        from . import checkpoints
+        checkpoints.snapshot(cfg, p)
     return p
 
 

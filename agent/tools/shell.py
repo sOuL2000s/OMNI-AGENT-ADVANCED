@@ -18,7 +18,9 @@ Detached jobs are tracked in `_DETACHED` and are NEVER touched by
 Stop does not kill a dev server that was started in the background.
 Use the `stop_background` tool or `/kill <id>` to stop one explicitly.
 """
+import codecs
 import os
+import queue
 import re
 import signal
 import subprocess
@@ -26,7 +28,7 @@ import threading
 import time
 import uuid
 
-from .registry import tool, get_cancel
+from .registry import tool, get_cancel, get_run
 from ..safety import confirm, Denied
 
 # This is a SPEED BUMP, not a guard. Approval prompts are the real safety net.
@@ -152,30 +154,38 @@ def _kill_tree(p: subprocess.Popen):
                            capture_output=True, timeout=5)
         else:
             try:
-                os.killpg(os.getpgid(p.pid), signal.SIGTERM)
+                pgid = os.getpgid(p.pid)
             except ProcessLookupError:
                 return
-            time.sleep(0.4)
+            if pgid == os.getpgid(0):       # never signal our own group
+                p.kill()
+                return
             try:
-                os.killpg(os.getpgid(p.pid), signal.SIGKILL)
+                os.killpg(pgid, signal.SIGTERM)
+                time.sleep(0.4)
+                os.killpg(pgid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
     except Exception:
         pass
 
 
-def kill_all():
+def kill_all(owner=None):
     """Called by Session.stop() and on session teardown.
+
+    `owner` is a chat's cancel event: only that chat's commands are killed, so
+    stopping one chat no longer kills commands another chat is running.
 
     Kills ONLY foreground processes. Detached (background=True) processes
     are deliberately left alone — that's how a dev server survives Stop.
     """
     with _ACTIVE_LOCK:
-        procs = list(_ACTIVE.values())
-    for p in procs:
+        mine = {j: p for j, p in _ACTIVE.items() if owner is None or getattr(p, "_omni_owner", None) is owner}
+    for p in mine.values():
         _kill_tree(p)
     with _ACTIVE_LOCK:
-        _ACTIVE.clear()
+        for j in mine:
+            _ACTIVE.pop(j, None)
 
 
 def kill_detached(job_id: str) -> str:
@@ -205,6 +215,7 @@ def list_detached() -> list:
 
 def _shell_kwargs(cwd):
     kw = dict(cwd=str(cwd), shell=True, text=True,
+              stdin=subprocess.DEVNULL,      # a prompt must fail, not hang the chat
               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=1)
     if os.name == "nt":
         kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -225,12 +236,16 @@ def _run_detached(cfg, command, cwd):
     log_path = log_dir / f"{job_id}.log"
     log_f = log_path.open("wb")
     try:
+        # Its own process group / session. Without this, stopping the job on
+        # Linux and macOS signalled Omni's own group and killed Omni too.
+        kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         proc = subprocess.Popen(command, cwd=str(cwd), shell=True,
                                 stdout=log_f, stderr=subprocess.STDOUT,
-                                stdin=subprocess.DEVNULL)
+                                stdin=subprocess.DEVNULL, **kw)
     except Exception as e:
-        log_f.close()
         return f"ERROR: could not start detached command: {e}"
+    finally:
+        log_f.close()               # the child keeps its own handle
 
     with _ACTIVE_LOCK:
         _DETACHED[job_id] = {
@@ -307,63 +322,74 @@ def run_shell(cfg, command, timeout=120, background=None, cwd=None):
     except Exception as e:
         return f"ERROR: could not start command: {e}"
 
+    cancel = get_cancel()
+    proc._omni_owner = cancel
     with _ACTIVE_LOCK:
         _ACTIVE[job_id] = proc
 
-    cancel = get_cancel()
-    lines = []
-    start = time.time()
+    # The pipe is read on its own thread. Reading it inline blocked while the
+    # command was silent, so neither Stop nor the timeout could fire.
+    q = queue.Queue()
 
-    def _read_chunks(stream):
-        """Yield text chunks as they arrive, splitting on \\n and \\r."""
-        fd = stream.fileno()
-        buf = b""
+    def _pump():
+        fd = proc.stdout.fileno()
         while True:
             try:
                 chunk = os.read(fd, 4096)
-            except (BlockingIOError, OSError):
-                chunk = b""
-            if chunk:
-                buf += chunk
-                while b"\n" in buf or b"\r" in buf:
-                    i_n = buf.find(b"\n")
-                    i_r = buf.find(b"\r")
-                    i = min(x for x in (i_n, i_r) if x >= 0)
-                    line, buf = buf[:i + 1], buf[i + 1:]
-                    yield line.decode("utf-8", errors="replace")
-            else:
-                if buf:
-                    yield buf.decode("utf-8", errors="replace")
-                    buf = b""
-                yield ""
+            except OSError:
+                break
+            if not chunk:
+                break
+            q.put(chunk)
+        q.put(None)
 
+    threading.Thread(target=_pump, daemon=True, name=f"omni-pipe-{job_id}").start()
+    dec = codecs.getincrementaldecoder("utf-8")("replace")
+    lines, start, timeout = [], time.time(), max(1, int(timeout or 120))
+    call_id = get_run().get("call_id") or job_id
+    ended = None
     try:
-        for text in _read_chunks(proc.stdout):
+        while True:
             if cancel is not None and cancel.is_set():
+                ended = f"job {job_id} CANCELLED by user after {time.time() - start:.1f}s"
+            elif time.time() - start > timeout:
+                ended = (f"job {job_id} TIMED OUT after {timeout}s. For something that keeps running, "
+                         f"use background=true; for a slow command pass a larger timeout.")
+            if ended:
                 _kill_tree(proc)
-                return (f"job {job_id} CANCELLED by user after {time.time() - start:.1f}s\n"
-                        f"--output so far--\n{''.join(lines)[-4000:]}")
-            if time.time() - start > timeout:
-                _kill_tree(proc)
-                return (f"job {job_id} TIMED OUT after {timeout}s\n"
-                        f"--output so far--\n{''.join(lines)[-4000:]}")
+                break
+            try:
+                chunk = q.get(timeout=0.15)
+            except queue.Empty:
+                if proc.poll() is not None and time.time() - start > 0.3 and q.empty():
+                    break       # exited; a grandchild may still hold the pipe open
+                continue
+            if chunk is None:
+                break
+            text = dec.decode(chunk)
             if text:
                 lines.append(text)
-                _emit(text, id=job_id)
-            elif proc.poll() is not None:
-                break
-            else:
-                time.sleep(0.02)
-        code = proc.returncode
+                _emit(text, id=call_id)
+        if not ended:
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
     finally:
         with _ACTIVE_LOCK:
             _ACTIVE.pop(job_id, None)
-        try:
-            proc.stdout.close()
-        except Exception:
-            pass
+        if proc.poll() is not None:
+            try:
+                proc.stdout.close()
+            except Exception:
+                pass
 
-    return f"exit={code}\n--output--\n{''.join(lines)}"
+    out = "".join(lines)
+    if len(out) > 18000:        # errors are at the end: keep both ends
+        out = out[:5000] + f"\n...[{len(out) - 17000} characters cut]...\n" + out[-12000:]
+    if ended:
+        return f"{ended}\n--output so far--\n{out[-4000:]}"
+    return f"exit={proc.returncode}\n--output--\n{out}"
 
 
 @tool(

@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -24,9 +25,10 @@ import android.widget.Toast;
  */
 public class MainActivity extends Activity {
     private static final String PREFS = "omni", KEY = "server";
-    private static final int PICK = 7;
+    private static final int PICK = 7, MIC = 8;
     private WebView web;
     private ValueCallback<Uri[]> chooser;
+    private PermissionRequest micRequest;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -63,6 +65,17 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            /** Voice typing: only the saved Omni address may use the microphone, and only the microphone. */
+            @Override public void onPermissionRequest(PermissionRequest r) {
+                String saved = saved();
+                boolean mine = saved != null && Uri.parse(saved).getAuthority().equals(r.getOrigin().getAuthority());
+                boolean mic = java.util.Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                if (!mine || !mic) { r.deny(); return; }
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else { micRequest = r; requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MIC); }
+            }
+
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (chooser != null) chooser.onReceiveValue(null);
                 chooser = cb;
@@ -96,6 +109,14 @@ public class MainActivity extends Activity {
             chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             chooser = null;
         }
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] got) {
+        if (req != MIC || micRequest == null) return;
+        if (got.length > 0 && got[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            micRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+        else micRequest.deny();
+        micRequest = null;
     }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {

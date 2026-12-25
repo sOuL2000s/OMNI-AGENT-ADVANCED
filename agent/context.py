@@ -38,7 +38,7 @@ def limit_chars(cfg) -> int:
 
 
 def msg_chars(m) -> int:
-    n = len(str(m.get("content") or ""))
+    n = len(str(m.get("content") or "")) + 4000 * len(m.get("images") or ())
     if m.get("tool_calls"):
         n += len(json.dumps(m["tool_calls"], ensure_ascii=False))
     return n
@@ -202,7 +202,7 @@ def compress(cfg, history, *, force=False, protect_from=None, cancel=None,
                   + (f"\n\nCURRENT TODO LIST:\n{extra_state}" if extra_state else ""))
         msg, _ = llm.chat_ex(cfg, [{"role": "system", "content": _SUMMARY_SYSTEM},
                                    {"role": "user", "content": prompt}],
-                             tools=None, cancel=cancel, task="summarize",
+                             tools=None, cancel=cancel, task="summarize", patience=60,
                              notify=lambda *_: None)
         summary = (msg.get("content") or "").strip()
     except Exception as e:

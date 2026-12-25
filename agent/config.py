@@ -81,6 +81,8 @@ class Config:
     context_chars: int = 180_000     # compact the chat above this size (AGENT_CONTEXT_CHARS)
     reflect: bool = True             # learning loop: auto memories/skills (AGENT_REFLECT)
     gateway_port: int = 20128        # OmniRoute-compatible port (AGENT_GATEWAY_PORT)
+    effort: str = "balanced"         # fast | balanced | deep | max (AGENT_EFFORT)
+    auto_title: bool = False         # name chats with a short model call (AGENT_AUTO_TITLE)
 
 
 def _default_workspace() -> Path:
@@ -160,6 +162,8 @@ def load() -> Config:
         context_chars=_int_env("AGENT_CONTEXT_CHARS", 180_000),
         reflect=_env_bool("AGENT_REFLECT", default=True),
         gateway_port=_int_env("AGENT_GATEWAY_PORT", 20128),
+        effort=(g("AGENT_EFFORT", "") or "balanced").strip().lower(),
+        auto_title=_env_bool("AGENT_AUTO_TITLE", default=True),
     )
 
     try:

@@ -271,12 +271,10 @@ class WebTests(unittest.TestCase):
         st, body, _ = self.req("GET", "/")
         self.assertEqual(st, 200)
         self.assertIn(b"<title>Omni</title>", body)
-        # The new workspace-picker "Browse…" button is present in the HTML.
-        self.assertIn(b"/api/workspace/pick", body)
-        # The auto-approve banner element exists.
         self.assertIn(b'id="autoBanner"', body)
-        # The MCP registry browser is wired in.
-        self.assertIn(b"/api/mcp_registry", body)
+        js = self.req("GET", "/app.js")[1]
+        self.assertIn(b"/api/workspace/pick", js)       # folder picker
+        self.assertIn(b"/api/mcp_registry", js)         # MCP registry browser
 
     def test_mcp_registry_converter_handles_remote(self):
         """A remote-only entry must become {transport: 'http', url: ...},

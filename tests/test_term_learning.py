@@ -118,8 +118,8 @@ class Logo(unittest.TestCase):
 
 class ResponsiveUi(unittest.TestCase):
     def test_breakpoints_and_drawers_present(self):
-        html = (Path(__file__).resolve().parent.parent / "agent" / "web" / "index.html").read_text(encoding="utf-8")
-        for needle in ("@media (max-width:1359px)", "@media (max-width:899px)", "data-proxy=\"strictBox\"",
-                       "visibility:hidden", "function syncProxies", "touchend",
-                       'role="tablist"', 'id="rzLeft"', 'id="rzRight"', 'href="/favicon.svg"', "aria-selected"):
+        web = Path(__file__).resolve().parent.parent / "agent" / "web"
+        html = "".join((web / f).read_text(encoding="utf-8") for f in ("index.html", "app.css", "app.js"))
+        for needle in ("@media(max-width:1180px)", "@media(max-width:860px)", "leftopen", "touchend", "visibility:hidden",
+                       'role="tablist"', 'id="rzStage"', 'href="/favicon.svg"', "aria-selected", "prefers-reduced-motion"):
             self.assertIn(needle, html)

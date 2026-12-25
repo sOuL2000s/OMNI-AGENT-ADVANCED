@@ -29,12 +29,12 @@ from . import learning  # task-aware model routing
 
 PRESETS = {
     "openrouter": ("https://openrouter.ai/api/v1", "anthropic/claude-sonnet-4.5"),
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash"),
     "omniroute": ("http://localhost:20128/v1", "auto"),
     "openai": ("https://api.openai.com/v1", "gpt-4o"),
     "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
     "deepseek": ("https://api.deepseek.com/v1", "deepseek-chat"),
-    "anthropic": ("https://api.anthropic.com/v1", "claude-sonnet-4-5"),
+    "anthropic": ("https://api.anthropic.com/v1", "claude-sonnet-5-6"),
     "ollama": ("http://localhost:11434/v1", "qwen2.5-coder:7b"),
 }
 
@@ -47,14 +47,14 @@ DEFAULT_SETTINGS = {
 AUTO_CHAIN_MAX = 8
 
 PREFERRED_MODEL_HINTS = {
-    "gemini": ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"],
+    "gemini": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"],
     "openrouter": ["anthropic/claude-sonnet-4.5", "anthropic/claude-3.5-sonnet",
                    "openai/gpt-4o", "google/gemini-2.5-flash",
                    "meta-llama/llama-3.3-70b-instruct"],
     "openai": ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo"],
     "groq": ["llama-3.3-70b-versatile", "llama-3.1-70b-versatile", "mixtral-8x7b-32768"],
     "deepseek": ["deepseek-chat", "deepseek-reasoner"],
-    "anthropic": ["claude-sonnet-4-5", "claude-3-5-sonnet-latest", "claude-3-5-haiku-latest"],
+    "anthropic": ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5", "claude-sonnet-4-5", "claude-3-5-sonnet-latest", "claude-3-5-haiku-latest"],
     "ollama": ["qwen2.5-coder:7b", "llama3.1:8b", "deepseek-coder-v2"],
     "omniroute": ["auto"],
 }
@@ -651,6 +651,17 @@ class Manager:
         with self.lock:
             p.models = ids
             p.models_fetched = time.time()
+            # A built-in default can be retired by the service. If it is not on the
+            # list any more, move to the newest model of the same family.
+            stale = (p.model and p.model == PRESETS.get(p.pool, ("", None))[1]
+                     and not any(i == p.model or i.endswith("/" + p.model) for i in ids))
+            if ids and stale:
+                newer = _pick_default_model(p.pool, ids)
+                if newer:
+                    for q in self.providers_in(p.pool):
+                        if q.model == p.model and q is not p:
+                            q.model = newer
+                    p.model = newer
             if ids and not p.model:
                 existing_pool_model = self.model_of(p.pool)
                 if existing_pool_model:
@@ -770,7 +781,20 @@ class Manager:
         return out
 
 
+_FAMILY = {
+    "gemini": r"gemini-(\d+(?:\.\d+)?)-flash$",
+    "openai": r"^gpt-(\d+(?:\.\d+)?)$",
+    "anthropic": r"claude-sonnet-(\d+(?:-\d{1,2})?)(?:-\d{8})?$",
+    "openrouter": r"anthropic/claude-sonnet-(\d+(?:\.\d+)?)$",
+}
+
+
 def _pick_default_model(pool, ids):
+    rx = _FAMILY.get(pool)
+    if rx:
+        hits = [(tuple(int(x) for x in re.split(r"[.\-]", m.group(1))), i) for i in ids for m in [re.search(rx, i)] if m]
+        if hits:
+            return max(hits)[1]
     for hint in PREFERRED_MODEL_HINTS.get(pool, []):
         for mid in ids:
             if mid == hint or mid.endswith("/" + hint) or hint in mid:

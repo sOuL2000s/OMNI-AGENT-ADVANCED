@@ -101,6 +101,12 @@ def build(onefile=False, with_browser=False):
         "--include-data-files=agent/web/icon-512.png=agent/web/icon-512.png",
         "--include-data-files=agent/web/favicon.svg=agent/web/favicon.svg",
         "--include-data-files=agent/web/favicon-32.png=agent/web/favicon-32.png",
+        "--include-data-files=agent/web/app.css=agent/web/app.css",
+        "--include-data-files=agent/web/app.js=agent/web/app.js",
+        "--include-data-files=agent/web/temml.min.js=agent/web/temml.min.js",
+        "--include-data-files=agent/web/schibsted.woff2=agent/web/schibsted.woff2",
+        "--include-data-files=agent/web/plexmono.woff2=agent/web/plexmono.woff2",
+        "--include-data-dir=licenses=licenses",
         "--include-data-dir=config=config",
         "--include-data-dir=workflows=workflows",
         "--output-filename=omni",
@@ -114,7 +120,8 @@ def build(onefile=False, with_browser=False):
     # Optional packages: only ask Nuitka for what is actually installed here
     # (tzdata, for example, is a Windows-only requirement; asking for it elsewhere is a fatal error).
     import importlib.util
-    for pkg in ("docx", "openpyxl", "pptx", "lxml", "tzdata"):
+    for pkg in ("docx", "openpyxl", "pptx", "lxml", "tzdata", "PIL", "pypdf", "pypdfium2", "pypdfium2_raw",
+                "pyautogui", "pyperclip"):
         if importlib.util.find_spec(pkg) is not None:
             cmd.append(f"--include-package={pkg}")
         else:
@@ -131,18 +138,6 @@ def build(onefile=False, with_browser=False):
     else:
         print("note: tkinter not available - building without the GUI launcher (CLI and web UI are unaffected)")
 
-    # STT is optional. Only include it in the build if the packages are
-    # actually installed; otherwise Nuitka errors on the missing package.
-    try:
-        import sherpa_onnx  # noqa: F401
-        import sounddevice  # noqa: F401
-        cmd += [
-            "--include-package=sherpa_onnx",
-            "--include-package=sounddevice",
-            "--include-package-data=sherpa_onnx",
-        ]
-    except ImportError:
-        pass
     if os.name == "nt":
         icon = ROOT / "assets" / "omni.ico"
         if icon.exists():

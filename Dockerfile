@@ -2,7 +2,7 @@
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 OMNI_HOME=/data AGENT_WORKSPACE=/workspace \
     AGENT_GATEWAY_HOST=0.0.0.0
-RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates chromium fonts-noto-core \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m -u 1000 omni && mkdir -p /data /workspace && chown omni:omni /data /workspace
 WORKDIR /app
