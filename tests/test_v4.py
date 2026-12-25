@@ -286,6 +286,62 @@ class Shell(V4):
             pass                       # offline is fine; it used to raise TypeError
 
 
+class MacDesktop(unittest.TestCase):
+    """The macOS backend, with the system libraries replaced by a recorder."""
+
+    def setUp(self):
+        from agent import macgui
+        self.log = log = []
+        self.at = macgui._Point(500, 400)
+        me = self
+
+        class Lib:
+            trusted = True
+
+            def __getattr__(self, name):
+                def fn(*a):
+                    if name == "AXIsProcessTrusted":
+                        return Lib.trusted
+                    if name in ("CGDisplayPixelsWide", "CGDisplayPixelsHigh"):
+                        return 1440 if name.endswith("Wide") else 900
+                    if name == "CGEventGetLocation":
+                        return me.at
+                    if name not in ("CGMainDisplayID", "CGEventCreate", "CFRelease"):
+                        log.append((name.replace("CGEvent", ""), a))
+                    return 1
+                return fn
+        self.Lib, self.m = Lib, macgui.MacGui((Lib(), Lib()))
+        self.macgui = macgui
+
+    def test_click_hotkey_and_unicode(self):
+        self.m.doubleClick(10, 20)
+        kinds = [a[1] for n, a in self.log if n == "CreateMouseEvent"]
+        self.assertEqual(kinds, [5, 1, 2, 1, 2])
+        self.assertEqual([a[2] for n, a in self.log if n == "SetIntegerValueField"], [1, 1, 2, 2])
+        self.log.clear()
+        self.m.hotkey("command", "s")
+        self.assertEqual([(a[1], a[2]) for n, a in self.log if n == "CreateKeyboardEvent"],
+                         [(55, True), (1, True), (1, False), (55, False)])
+        self.assertEqual([a[1] for n, a in self.log if n == "SetFlags"], [1 << 20] * 3 + [0])
+        self.log.clear()
+        self.m.write("\u0995\U0001f600\n")
+        self.assertEqual([a[1] for n, a in self.log if n == "KeyboardSetUnicodeString"], [1, 1, 2, 2])
+
+    def test_corner_aborts_and_missing_permission_is_explained(self):
+        self.at = self.macgui._Point(0, 0)
+        with self.assertRaises(self.m.FailSafeException):
+            self.m.click(5, 5)
+        self.Lib.trusted = False
+        with self.assertRaisesRegex(ValueError, "Accessibility"):
+            self.m.click(5, 5)
+
+
+class Install(unittest.TestCase):
+    def test_doctor_passes_here(self):
+        from agent import doctor
+        self.assertEqual(doctor.run(), 0)
+
+
 class Voice(V4):
     def test_uses_an_existing_key_and_drops_ghost_text(self):
         got = {}

@@ -714,6 +714,8 @@ def main():
     s.add_argument("--every", type=int, required=True, help="seconds between runs")
     c = sub.add_parser("check", help="test the primary pool (--all = every key)")
     c.add_argument("--all", action="store_true")
+    d = sub.add_parser("doctor", help="check that this install is complete")
+    d.add_argument("--json", action="store_true")
     m = sub.add_parser("models", help="list models a pool offers: omni models [pool] [filter]")
     m.add_argument("rest", nargs="*")
     pv = sub.add_parser("provider", help="manage keys: list | add | addkeys | model | models | fallback | strategy | use | order | remove | test | revive")
@@ -723,6 +725,9 @@ def main():
     ap.add_argument("--no-gui", action="store_true",
                     help="same as --terminal (alias, for scripts)")
     a = ap.parse_args()
+    if a.cmd == "doctor":
+        from . import doctor
+        sys.exit(doctor.run(a.json))
     cfg = config.load()
 
     if cfg.providers.load_error:

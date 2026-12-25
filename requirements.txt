@@ -9,8 +9,9 @@ python-pptx>=0.6.23
 pillow>=10.0
 pypdf>=4.0
 pypdfium2>=4.20
-# Desktop control (the `computer` tool). Not needed on servers.
-pyautogui>=0.9.54; platform_machine != "aarch64" or sys_platform == "darwin"
+# Desktop control (the `computer` tool). macOS uses agent/macgui.py instead:
+# pyautogui needs pyobjc there, which cannot be packed into this kind of build.
+pyautogui>=0.9.54; sys_platform != "darwin"
 tzdata; sys_platform == "win32"
 pyreadline3; sys_platform == "win32"
 

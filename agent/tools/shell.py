@@ -370,6 +370,10 @@ def run_shell(cfg, command, timeout=120, background=None, cwd=None):
             if text:
                 lines.append(text)
                 _emit(text, id=call_id)
+        if not ended and cancel is not None and cancel.is_set():
+            # Stop kills the process from another thread, so the output can end
+            # before this loop looks at the flag. It is still a cancellation.
+            ended = f"job {job_id} CANCELLED by user after {time.time() - start:.1f}s"
         if not ended:
             try:
                 proc.wait(timeout=5)

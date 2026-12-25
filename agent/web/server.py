@@ -62,6 +62,11 @@ def _find_index() -> Path:
 
 
 INDEX = _find_index()
+# Windows takes these from the registry, where other programs often break them
+# (.js as text/plain), and the browser then refuses to run a previewed page.
+for _t, _e in (("text/javascript", ".js"), ("text/javascript", ".mjs"), ("text/css", ".css"), ("text/html", ".html"),
+               ("image/svg+xml", ".svg"), ("application/json", ".json"), ("font/woff2", ".woff2"), ("image/webp", ".webp")):
+    mimetypes.add_type(_t, _e)
 _STATIC = {"/manifest.webmanifest": ("manifest", ""), "/icon-192.png": ("img", "icon-192.png"),
            "/icon-512.png": ("img", "icon-512.png"),
            "/favicon.svg": ("svg", "favicon.svg"), "/favicon-32.png": ("img", "favicon-32.png"),
@@ -1602,7 +1607,7 @@ def make_handler(app):
             if b.get("path"):
                 p = Path(b["path"])
                 p = (p if p.is_absolute() else app.cfg.workspace / p).resolve()
-                roots = [app.cfg.workspace, app.cfg.data_dir / "uploads"]
+                roots = [app.cfg.workspace.resolve(), (app.cfg.data_dir / "uploads").resolve()]
                 if not p.is_file() or not any(r in p.parents for r in roots):
                     return self._err(404, "only files in the workspace can be previewed")
                 return self._send(200, {"url": app.preview(path=p), "name": p.name, "path": str(p)})

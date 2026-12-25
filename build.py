@@ -121,11 +121,20 @@ def build(onefile=False, with_browser=False):
     # (tzdata, for example, is a Windows-only requirement; asking for it elsewhere is a fatal error).
     import importlib.util
     for pkg in ("docx", "openpyxl", "pptx", "lxml", "tzdata", "PIL", "pypdf", "pypdfium2", "pypdfium2_raw",
-                "pyautogui", "pyperclip"):
+                *(() if sys.platform == "darwin" else ("pyautogui", "pyperclip"))):
         if importlib.util.find_spec(pkg) is not None:
             cmd.append(f"--include-package={pkg}")
+            if pkg in ("docx", "pptx"):
+                # Their blank-document templates; without them new files cannot be created.
+                cmd.append(f"--include-package-data={pkg}")
         else:
             print(f"note: {pkg} is not installed here - not bundled")
+    if sys.platform == "darwin":
+        # pyobjc only works in an .app bundle, and Nuitka stops the build if it is
+        # pulled in. Omni does not use it (agent/macgui.py); skip leftovers from an
+        # older environment.
+        cmd += [f"--nofollow-import-to={m}" for m in ("pyautogui", "pyperclip", "mouseinfo", "pymsgbox", "pyscreeze",
+                                                      "Foundation", "AppKit", "Quartz", "objc", "rubicon")]
     if os.name == "nt":
         v4 = (VERSION.split(".") + ["0"] * 4)[:4]
         cmd += [f"--file-version={'.'.join(v4)}", f"--product-version={'.'.join(v4)}"]

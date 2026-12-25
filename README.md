@@ -61,6 +61,8 @@ recognition is used. The microphone needs `http://localhost` or an https address
 - The curl search fallback always crashed. The Files list scanned the whole home folder. Files were rewritten with Windows line endings.
 - One service rejecting a request ended the task even when another service would have accepted it.
 
+**4.0.1:** the macOS builds work again; desktop control on macOS no longer needs extra packages, and it is now included in the Linux arm64 build; previewed pages work on Windows machines whose registry mislabels `.js` files; `omni doctor` checks an install.
+
 ### Earlier: 3.0, the Hermes-style harness and the gateway
 
 **One product, two halves.** `omni ui` now starts the web harness *and* a local gateway
@@ -400,6 +402,7 @@ Every subcommand is available in both the source build and the exe. Replace
 | `omni.exe run "task"` | One-shot task: does it, prints the result, exits |
 | `omni.exe run -f workflows/review_code.md` | One-shot from a task file |
 | `omni.exe schedule -f task.md --every 86400` | Repeats a task on an interval (seconds) |
+| `omni.exe doctor` | Checks that this install is complete (page, images, PDF, Office, browser, desktop control) |
 | `omni.exe check` | Tests one key from the primary pool |
 | `omni.exe check --all` | Tests every key |
 | `omni.exe models gemini` | Lists the models Gemini offers |

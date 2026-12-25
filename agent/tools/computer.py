@@ -1,8 +1,8 @@
 # agent/tools/computer.py
 """computer: see the screen and use the mouse and keyboard, like a person.
 
-Needs `pip install pyautogui pillow` (both are in requirements.txt). On macOS
-grant Screen Recording and Accessibility permission to the terminal or app that
+Needs `pip install pyautogui pillow` (both are in requirements.txt); macOS
+needs only pillow (see agent/macgui.py). On macOS grant Screen Recording and Accessibility permission to the terminal or app that
 runs Omni. Slam the mouse into a corner of the screen to abort any action.
 """
 import io
@@ -16,6 +16,7 @@ from ..safety import confirm
 
 MAX_W = 1366
 ACTIONS = ["screenshot", "zoom", "click", "double_click", "right_click", "move", "drag", "type", "key", "scroll", "wait"]
+_mac = None
 _state = {"scale": 1.0, "size": None}
 
 
@@ -26,6 +27,15 @@ def _gui():
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
         except Exception:
             pass
+    if sys.platform == "darwin":
+        global _mac
+        if _mac is None:
+            from ..macgui import MacGui
+            try:
+                _mac = MacGui()
+            except (OSError, AttributeError) as e:
+                raise ValueError(f"macOS desktop control is not available: {e}")
+        return _mac
     try:
         if "pyautogui" not in sys.modules:
             import importlib.util
@@ -134,12 +144,12 @@ def computer(cfg, action="screenshot", x=None, y=None, x2=None, y2=None, text=""
                 g.moveTo(*pt(x, y))
             g.scroll(int(amount or -5) * (120 if os.name == "nt" else 1))
         elif action == "type":
-            if text.isascii():
+            if text.isascii() or sys.platform == "darwin":
                 g.write(text, interval=0.01)
             else:                            # layouts cannot type every character: paste instead
                 import pyperclip
                 pyperclip.copy(text)
-                g.hotkey("command" if sys.platform == "darwin" else "ctrl", "v")
+                g.hotkey("ctrl", "v")
         elif action == "key":
             names = {"cmd": "command", "meta": "win", "super": "win", "windows": "win", "control": "ctrl",
                      "return": "enter", "escape": "esc", "arrowup": "up", "arrowdown": "down",
